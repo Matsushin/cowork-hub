@@ -63,7 +63,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_204823) do
     t.decimal "reservation_hours", precision: 6, scale: 1, default: "0.0", null: false
     t.integer "reservations_total", default: 0, null: false
     t.integer "total", default: 0, null: false
-    t.text "summary", comment: "AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ）"
+    t.text "summary", comment: "AI が書いた先月のご利用のまとめ。画面・メールに出すのは summary_status が generated のときだけ"
     t.integer "summary_status", default: 0, null: false
     t.datetime "notified_at"
     t.datetime "created_at", null: false
