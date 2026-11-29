@@ -78,3 +78,46 @@ resource "aws_scheduler_schedule" "auto_check_out" {
     }
   }
 }
+
+# --- 定期実行：月次の請求の締め（docs/batch/README.md）---
+# 毎月1日・2日の 6:20〜23:20 に1時間ごと（bin/rails billing:close）。1回ごとに締めを進められるところまで進め、
+# 終わっていれば何もしない（同じ月の請求書は1枚だけ・お知らせも1回だけ）。
+# Claude のバッチ API のまとめは、ほとんど1時間以内、遅くても24時間で終わるので、2日の夜までに完了する。
+# 夜間停止（night_stop.tf）の間でも、単発のタスクとして動く。失敗したら task_failures.tf の通知が届き、次の回で続きから進む
+resource "aws_scheduler_schedule" "billing_close" {
+  name                         = "${var.project}-billing-close"
+  schedule_expression          = "cron(20 6-23 1,2 * ? *)"
+  schedule_expression_timezone = "Asia/Tokyo"
+  state                        = var.desired_count > 0 ? "ENABLED" : "DISABLED"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_ecs_cluster.main.arn
+    role_arn = aws_iam_role.scheduler.arn
+
+    ecs_parameters {
+      task_definition_arn = aws_ecs_task_definition.backend.arn
+      launch_type         = "FARGATE"
+
+      network_configuration {
+        subnets          = aws_subnet.public[*].id
+        security_groups  = [aws_security_group.app.id]
+        assign_public_ip = true
+      }
+    }
+
+    input = jsonencode({
+      containerOverrides = [{
+        name    = "backend"
+        command = ["./bin/rails", "billing:close"]
+      }]
+    })
+
+    retry_policy {
+      maximum_retry_attempts = 0 # 次の回（1時間後）が続きから進めるので再試行しない
+    }
+  }
+}

@@ -207,9 +207,19 @@ RSpec.configure do |config|
               visits_total: { type: :integer },
               reservations: { type: :array, items: ref.("Reservation") },
               reservations_total: { type: :integer },
-              total: { type: :integer }
+              total: { type: :integer },
+              invoice: nullable.({
+                type: :object,
+                description: "月次の締めで確定した請求書（締める前の月・今月は null）。確定した後に利用や料金が変わっても、この値は変わらない",
+                properties: {
+                  total: { type: :integer, description: "確定した合計（円）" },
+                  issued_at: datetime,
+                  summary: { type: :string, nullable: true, description: "AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ）" }
+                },
+                required: %w[total issued_at summary]
+              })
             },
-            required: %w[month plan plan_fee visits visits_total reservations reservations_total total]
+            required: %w[month plan plan_fee visits visits_total reservations reservations_total total invoice]
           },
           Sales: {
             type: :object,

@@ -135,12 +135,15 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "APP_URL", value = local.app_origin },
       # メールの送信の設定は mail.tf（mail_enabled のときだけ渡す。渡すまでメールは送られない）
     ], local.sentry_env.backend, local.mail_env)
-    secrets = [
+    secrets = concat([
       { name = "DB_PASSWORD", valueFrom = "${local.db_secret_arn}:password::" },
       { name = "SECRET_KEY_BASE", valueFrom = aws_ssm_parameter.secret_key_base.arn },
       { name = "SEED_ADMIN_PASSWORD", valueFrom = aws_ssm_parameter.admin_password.arn },
       { name = "SEED_DEMO_PASSWORD", valueFrom = aws_ssm_parameter.demo_password.arn },
-    ]
+      ], [
+      # Claude API のキー。月次の請求の締めで、会員ごとのまとめをバッチ API で作る（未設定なら渡さず、まとめなしで送る）
+      for p in aws_ssm_parameter.anthropic_api_key : { name = "ANTHROPIC_API_KEY", valueFrom = p.arn }
+    ])
     logConfiguration = {
       logDriver = "awslogs"
       options = {

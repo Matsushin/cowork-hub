@@ -25,9 +25,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <Card className="gap-1 px-5">
         <p className="text-sm text-muted-foreground">
           {formatMonth(month)}のご請求
-          {month === thisMonth && "（今日までの利用分）"}
+          {bill.invoice ? `（${formatDateTime(bill.invoice.issued_at)}に確定）` : month === thisMonth && "（今日までの利用分）"}
         </p>
-        <p className="text-3xl font-bold">{yen(bill.total)}</p>
+        {/* 月次の締めで確定した月は、確定した金額を出す（確定した後に利用や料金が変わっても変えない） */}
+        <p className="text-3xl font-bold">{yen(bill.invoice?.total ?? bill.total)}</p>
+        {bill.invoice?.summary && <p className="mt-2 text-sm">{bill.invoice.summary}</p>}
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
           <dt className="text-muted-foreground">月額プラン（{bill.plan?.name ?? "なし"}）</dt>
           <dd className="text-right">{yen(bill.plan_fee)}</dd>
