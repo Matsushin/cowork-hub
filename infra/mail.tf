@@ -35,8 +35,14 @@ resource "aws_route53_record" "dkim" {
 data "aws_iam_policy_document" "task_send_mail" {
   count = local.mail_enabled ? 1 : 0
   statement {
-    actions   = ["ses:SendEmail", "ses:SendRawEmail"]
-    resources = [aws_sesv2_email_identity.app[0].arn]
+    actions = ["ses:SendEmail", "ses:SendRawEmail"]
+    # 送信元のドメインに加え、宛先の ID（identity/*）も許可する。SES のサンドボックスの間は、
+    # 宛先も確認済みの ID として権限を確かめるため、送信元だけだと AccessDenied になる（2026-11-29 に確認）。
+    # 送れる差出人は下の条件で no-reply@ だけに絞る
+    resources = [
+      aws_sesv2_email_identity.app[0].arn,
+      "arn:aws:ses:${var.region}:${data.aws_caller_identity.current.account_id}:identity/*",
+    ]
     condition {
       test     = "StringEquals"
       variable = "ses:FromAddress"
