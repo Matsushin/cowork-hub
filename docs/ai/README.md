@@ -18,6 +18,7 @@
 - [03_課題メモ_分析アシスタント.md](03_課題メモ_分析アシスタント.md)：分析アシスタントの課題メモ
 - [04_課題メモ_FAQボット.md](04_課題メモ_FAQボット.md)：FAQ ボットの課題メモ（検索の方式・引用の設計の判断も）
 - [../rules/](../rules/README.md)：ご利用ルール（FAQ ボットの元の文書）
+- [05_Slackボット.md](05_Slackボット.md)：分析アシスタントを Slack の #ee-office から使う（仕組み・準備の手順）
 - [02_AIに渡す操作.md](02_AIに渡す操作.md)：AI が呼んでよい API の許可リストと、その理由
 - 評価データ：[`frontend/evals/booking/cases.json`](../../frontend/evals/booking/cases.json)（予約）、[`analytics/cases.json`](../../frontend/evals/analytics/cases.json)（分析）、[`faq/cases.json`](../../frontend/evals/faq/cases.json)（FAQ）
 - 評価の結果：[`booking/RESULTS.md`](../../frontend/evals/booking/RESULTS.md)・[`analytics/RESULTS.md`](../../frontend/evals/analytics/RESULTS.md)・[`faq/RESULTS.md`](../../frontend/evals/faq/RESULTS.md)（流すたびに1行）

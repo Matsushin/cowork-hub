@@ -48,7 +48,7 @@ data "aws_iam_policy_document" "execution_secrets" {
       aws_ssm_parameter.demo_password.arn,
       aws_ssm_parameter.basic_auth_password.arn,
       aws_ssm_parameter.internal_api_key.arn,
-    ], aws_ssm_parameter.anthropic_api_key[*].arn)
+    ], aws_ssm_parameter.anthropic_api_key[*].arn, [for p in aws_ssm_parameter.slack_bot : p.arn])
   }
 }
 
@@ -177,7 +177,10 @@ resource "aws_ecs_task_definition" "frontend" {
       { name = "API_ORIGIN", value = local.app_origin },
       # HTTPSが有効ならCookieにSecure属性を付ける
       { name = "COOKIE_SECURE", value = tostring(local.https_enabled) },
-    ], local.sentry_env.frontend, local.basic_auth_env)
+      ], local.sentry_env.frontend, local.basic_auth_env, local.slack_bot_enabled ? [
+      # Slack ボットが答えるチャンネル（docs/ai/05_Slackボット.md）
+      { name = "SLACK_BOT_CHANNEL_ID", value = var.slack_bot_channel_id },
+    ] : [])
     secrets = concat([
       # Rails の API を呼ぶときに付けるヘッダーの値（alb.tf）
       { name = "INTERNAL_API_KEY", valueFrom = aws_ssm_parameter.internal_api_key.arn },
@@ -186,6 +189,9 @@ resource "aws_ecs_task_definition" "frontend" {
       ], [
       # Claude API のキー（AI 機能）。未設定なら渡さない
       for p in aws_ssm_parameter.anthropic_api_key : { name = "ANTHROPIC_API_KEY", valueFrom = p.arn }
+      ], [
+      # Slack ボット（Signing Secret・Bot Token・Rails を呼ぶトークン）。未設定なら渡さない
+      for name, p in aws_ssm_parameter.slack_bot : { name = name, valueFrom = p.arn }
     ])
     logConfiguration = {
       logDriver = "awslogs"

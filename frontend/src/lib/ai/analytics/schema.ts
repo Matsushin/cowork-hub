@@ -33,6 +33,11 @@ export const analyticsQuestionSchema = z
 /** 画面に出す数字。道具の結果と照らし合わせられたか（verified）を付ける */
 export type CheckedFigure = Figure & { verified: boolean };
 
+/** 数字を単位つきで表示する（画面と Slack で同じ書き方にする） */
+export function formatFigure(f: Figure): string {
+  return `${f.value.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}${f.unit}`;
+}
+
 /** 使ったデータ（道具の呼び出し）。画面に「何を見て答えたか」として出す */
 export type AnalyticsSource = { label: string; href?: string };
 
