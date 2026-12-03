@@ -62,7 +62,7 @@
 - 画面の文言・エラーメッセージは日本語。UIはshadcn/uiのコンポーネントを使う
 - 非同期処理は Active Job ＋ Solid Queue（キューはアプリと同じDB。ワーカーはPumaの中で動く：`config/puma.rb`）。
   メールは `deliver_later` で送る。開発環境は Docker なら Mailpit（SMTP。http://localhost:8025 で確認）、ホストで直接動かすときは letter_opener（ブラウザで開く）、テストは `have_enqueued_mail` で確認する。
-  本番は `SMTP_ADDRESS` などの環境変数を渡すまで送信しない
+  本番は Amazon SES の API で送る（`MAIL_DELIVERY=ses`。`mail_enabled = true` にして環境変数を渡すまでは送信しない。`infra/mail.tf`）
 - AI 機能（`docs/ai/`）：Claude の呼び出しは Next.js のサーバーが行い、Rails は利用記録（`AiRequest`）と会員ごとの1日の回数の上限（`AI_DAILY_LIMIT`、既定20回）を持つ。
   相談の前に `POST /api/ai_requests`（上限なら429）、後に `PATCH /api/ai_requests/:id` でトークン数・料金・応答時間を書く。入力の文章や AI の回答は保存しない
   - Next.js 側の入り口は `lib/ai/run.ts` の `runAiFeature`（記録・回数の上限・Claude の呼び出し・usage の記録をまとめて行う）。モデルは `claude-opus-5-5`
