@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_204823) do
   create_table "ai_requests", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "feature", null: false
@@ -29,6 +29,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_000001) do
     t.index ["feature", "created_at"], name: "index_ai_requests_on_feature_and_created_at"
     t.index ["user_id", "created_at"], name: "index_ai_requests_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_ai_requests_on_user_id"
+  end
+
+  create_table "billing_runs", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.date "month", null: false
+    t.integer "status", default: 0, null: false
+    t.string "ai_batch_id"
+    t.datetime "ai_batch_submitted_at"
+    t.integer "invoices_count", default: 0, null: false
+    t.integer "summaries_generated", default: 0, null: false
+    t.integer "summaries_rejected", default: 0, null: false
+    t.integer "summaries_failed", default: 0, null: false
+    t.integer "notified_count", default: 0, null: false
+    t.integer "input_tokens", default: 0, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.integer "cost_micro_usd", default: 0, null: false
+    t.text "last_error"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["month"], name: "index_billing_runs_on_month", unique: true
+  end
+
+  create_table "invoices", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "month", null: false, comment: "対象の月（月初の日付）"
+    t.string "plan_name"
+    t.integer "plan_fee", default: 0, null: false
+    t.integer "visit_count", default: 0, null: false
+    t.decimal "visit_hours", precision: 6, scale: 1, default: "0.0", null: false
+    t.integer "visits_total", default: 0, null: false
+    t.integer "reservation_count", default: 0, null: false
+    t.decimal "reservation_hours", precision: 6, scale: 1, default: "0.0", null: false
+    t.integer "reservations_total", default: 0, null: false
+    t.integer "total", default: 0, null: false
+    t.text "summary", comment: "AI が書いた先月のご利用のまとめ。画面・メールに出すのは summary_status が generated のときだけ"
+    t.integer "summary_status", default: 0, null: false
+    t.datetime "notified_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["month", "summary_status"], name: "index_invoices_on_month_and_summary_status"
+    t.index ["user_id", "month"], name: "index_invoices_on_user_id_and_month", unique: true
+    t.index ["user_id"], name: "index_invoices_on_user_id"
   end
 
   create_table "locations", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -283,6 +325,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_000001) do
   end
 
   add_foreign_key "ai_requests", "users"
+  add_foreign_key "invoices", "users"
   add_foreign_key "memberships", "plans"
   add_foreign_key "memberships", "users"
   add_foreign_key "reservations", "spaces"

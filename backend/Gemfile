@@ -21,6 +21,8 @@ gem "pundit"
 gem "solid_queue"
 # 本番のメールを Amazon SES の API で送る（タスクの IAM ロールで送るので、SMTP のパスワードを持たない）
 gem "aws-actionmailer-ses"
+# 月次の請求の締めで、会員ごとの「先月のご利用のまとめ」を Claude のバッチ API で作る
+gem "anthropic"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
