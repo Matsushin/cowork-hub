@@ -11,6 +11,18 @@ RSpec.describe "認証", type: :request do
     expect(json.dig("user", "plan", "id")).to eq drop_in.id
   end
 
+  it "メールの届かない .invalid のアドレスでは会員登録もアドレスの変更もできない（Slack ボットの管理者を乗っ取らせない）" do
+    post "/api/signup", params: { user: { name: "攻撃者", email_address: SlackBot::EMAIL, password: "password123" } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(json.dig("errors", "email_address")).to be_present
+    expect(User.exists?(email_address: SlackBot::EMAIL)).to be false
+
+    user = create(:user)
+    patch "/api/me", params: { user: { email_address: "x@example.invalid" } }, headers: auth_headers(user)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(user.reload.email_address).not_to end_with ".invalid"
+  end
+
   it "正しいパスワードでログインでき、誤りなら401" do
     user = create(:user, password: "password123")
     post "/api/session", params: { email_address: user.email_address, password: "password123" }

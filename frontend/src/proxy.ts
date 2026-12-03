@@ -42,7 +42,8 @@ export const config = {
      * - healthz：ALB のヘルスチェック（認証情報を送れない）
      * - robots.txt：クローラーに「見ないで」と伝えるため、認証なしで読めるようにする
      * - favicon.ico
+     * - slack/events：Slack ボットの受け口（Slack は Basic 認証の情報を送れない。代わりに Slack の署名で確かめる）
      */
-    "/((?!_next/static|_next/image|healthz$|robots\\.txt$|favicon\\.ico$).*)",
+    "/((?!_next/static|_next/image|healthz$|robots\\.txt$|favicon\\.ico$|slack/events$).*)",
   ],
 };

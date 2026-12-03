@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { askAnalyticsAssistant } from "@/app/actions/analytics";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { AnalyticsResult, CheckedFigure } from "@/lib/ai/analytics/schema";
+import { formatFigure, type AnalyticsResult } from "@/lib/ai/analytics/schema";
 
 type Answer = Extract<AnalyticsResult, { ok: true }> & { question: string };
 
@@ -15,11 +15,6 @@ const EXAMPLES = [
   "先月は何曜日の予約が多かった？",
   "今月の新しい会員は何人？",
 ];
-
-function formatFigure(f: CheckedFigure): string {
-  const n = f.value.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
-  return f.unit === "円" ? `${n}円` : f.unit === "%" ? `${n}%` : `${n}${f.unit}`;
-}
 
 export function AnalyticsAssistant() {
   const [answers, setAnswers] = useState<Answer[]>([]);

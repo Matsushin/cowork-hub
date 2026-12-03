@@ -28,3 +28,9 @@
 
 # Claude API のキー（AI 機能）。Anthropic の Console で作り、月の上限額も Console で設定する。省略すると AI 機能を使わない
 # anthropic_api_key = "sk-ant-..."
+
+# Slack ボット（#ee-office で集計を聞ける。docs/ai/05_Slackボット.md）。4つすべてを書いたときだけ有効になる
+# slack_bot_channel_id     = "C0123456789"
+# slack_bot_signing_secret = "..."
+# slack_bot_token          = "xoxb-..."
+# slack_bot_api_token      = "..." # ECS Exec で bin/rails slack_bot:issue_token を実行して作る

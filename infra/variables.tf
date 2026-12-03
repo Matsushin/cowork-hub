@@ -172,3 +172,31 @@ variable "anthropic_api_key" {
   default     = ""
   sensitive   = true
 }
+
+# Slack ボット（docs/ai/05_Slackボット.md）。4つすべてを指定したときだけ有効にする
+variable "slack_bot_channel_id" {
+  description = "Slack ボットが答えるチャンネルの ID（C から始まる。#ee-office）。ほかのチャンネルでメンションされても答えない"
+  type        = string
+  default     = ""
+}
+
+variable "slack_bot_signing_secret" {
+  description = "Slack App の Signing Secret（Basic Information）。Slack から届いたリクエストか確かめる"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "slack_bot_token" {
+  description = "Slack App の Bot User OAuth Token（xoxb-。スコープは app_mentions:read と chat:write）"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "slack_bot_api_token" {
+  description = "Slack ボットが Rails の API を呼ぶトークン。ECS Exec で bin/rails slack_bot:issue_token を実行して作る"
+  type        = string
+  default     = ""
+  sensitive   = true
+}

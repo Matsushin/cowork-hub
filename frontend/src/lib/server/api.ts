@@ -16,14 +16,16 @@ type Options = {
   body?: unknown;
   /** falseならCookieのトークンを付けない（ログイン・会員登録・公開API） */
   auth?: boolean;
+  /** Cookie の代わりに使うトークン（Slack ボットなど、ブラウザからの操作でないとき） */
+  token?: string;
 };
 
 /** Server Components / Server Actions からRails APIを呼ぶ */
-export async function apiFetch<T>(path: string, { method = "GET", body, auth = true }: Options = {}): Promise<T> {
+export async function apiFetch<T>(path: string, { method = "GET", body, auth = true, token }: Options = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (auth) {
-    const token = await getSessionToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const bearer = token ?? (await getSessionToken());
+    if (bearer) headers.Authorization = `Bearer ${bearer}`;
   }
   if (body !== undefined) headers["Content-Type"] = "application/json";
   // 本番の ALB は、このヘッダーが付いた /api/* だけを Rails に通す（外部から API を直接使わせない。infra/alb.tf）

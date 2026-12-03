@@ -67,3 +67,23 @@ resource "aws_ssm_parameter" "anthropic_api_key" {
   type  = "SecureString"
   value = var.anthropic_api_key
 }
+
+# Slack ボット（docs/ai/05_Slackボット.md）。4つの変数がそろったときだけ作り、frontend に渡す
+locals {
+  # 「すべて指定したか」だけを見る（値は出さない）ので、秘密の扱いを外して for_each・条件に使えるようにする
+  slack_bot_enabled = nonsensitive(alltrue([
+    for v in [var.slack_bot_channel_id, var.slack_bot_signing_secret, var.slack_bot_token, var.slack_bot_api_token] : v != ""
+  ]))
+  slack_bot_secrets = {
+    SLACK_SIGNING_SECRET = var.slack_bot_signing_secret
+    SLACK_BOT_TOKEN      = var.slack_bot_token
+    SLACK_BOT_API_TOKEN  = var.slack_bot_api_token
+  }
+}
+
+resource "aws_ssm_parameter" "slack_bot" {
+  for_each = local.slack_bot_enabled ? toset(keys(local.slack_bot_secrets)) : toset([])
+  name     = "/${var.project}/frontend/${each.key}"
+  type     = "SecureString"
+  value    = local.slack_bot_secrets[each.key]
+}
