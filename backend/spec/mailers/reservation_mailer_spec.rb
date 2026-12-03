@@ -1,6 +1,12 @@
 require "rails_helper"
 
 RSpec.describe ReservationMailer do
+  include ActiveSupport::Testing::TimeHelpers
+
+  # 予約は会員のプランの期間内でないと作れない（会員のプランは「今月」から始まる）。
+  # 今日の日付に左右されないよう、予約の日（2026-11-20）より前に時刻を固定する
+  around { |example| travel_to(Time.zone.local(2026, 11, 1, 9, 0)) { example.run } }
+
   let(:user) { create(:user, name: "会員 太郎", email_address: "taro@example.com") }
   let(:location) { create(:location, name: "梅田", address: "大阪市北区1-1") }
   let(:space) { create(:space, location:, name: "会議室A", hourly_price: 1000) }
