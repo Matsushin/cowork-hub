@@ -73,6 +73,8 @@
   - FAQ ボット（`/rules`、`lib/ai/faq/`）：ご利用ルール（`docs/rules/*.md`）を `search.ts`（2-gram の BM25）で検索し、search_result ブロックで渡して Claude の引用（citations）を付けさせる。構造化出力は使わない（citations と同時に使えない）。ルールの文書を変えたら `npm run gen:rules`（CI で確かめる）。変わる値（営業時間・料金）は文書に書かない
   - AI への指示（`*/prompt.ts`）や道具を変えたら、`cd frontend && npm run eval:booking`（予約）・`npm run eval:analytics`（分析）・`npm run eval:faq`（FAQ）で評価を流し、`evals/*/RESULTS.md` に結果とメモを残す（実際の Claude を呼ぶので料金がかかる。流す前にユーザーに確認する）。分析の評価は開発環境の seed のデモデータ（過去3か月）を使う
   - 画面を変えたら、デモの録画（`docs/ai/demo/`）も `cd frontend && npm run demo:record` で録り直す（実際の Claude を呼ぶので、流す前にユーザーに確認する）
+- 月次の請求の締め（`docs/batch/`）：`MonthlyClose.tick!` が `BillingRun` の状態（issuing → summarizing → notifying → completed）を1段ずつ進める。毎月1日・2日に1時間ごと `bin/rails billing:close`。何回流しても二重にならないこと（請求書は会員・月で一意、バッチの ID は先に保存、`notified_at`）を崩さない
+  - 「先月のご利用のまとめ」は `InvoiceSummaryBatch`（Claude のバッチ API、Ruby の `anthropic` gem）。AI に名前・メールアドレス・金額を渡さない。文は `InvoiceSummaryCheck` で照らし合わせる。実際に送るテストは料金がかかるので、流す前にユーザーに確認する
 - 秘密情報はコミットしない（本番はSSM / Secrets Manager経由）
 
 ## 画面のキャプチャ（PR）

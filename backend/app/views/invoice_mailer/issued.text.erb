@@ -1,0 +1,18 @@
+<%= @invoice.user.name %> 様
+
+ee-office（ええオフィス）をご利用いただきありがとうございます。
+<%= @invoice.month.year %>年<%= @invoice.month.month %>月のご利用料金が確定しました。
+<% if @invoice.summary_generated? %>
+
+<%= @invoice.summary %>
+<% end %>
+
+■ 合計　　　　　　：<%= yen(@invoice.total) %>
+■ 月額プラン　　　：<%= yen(@invoice.plan_fee) %>（<%= @invoice.plan_name || "プランなし" %>）
+■ ドロップイン利用：<%= yen(@invoice.visits_total) %>（<%= @invoice.visit_count %>回）
+■ 会議室などの予約：<%= yen(@invoice.reservations_total) %>（<%= @invoice.reservation_count %>件）
+
+明細は「請求」の画面でご確認いただけます。
+<%= Rails.configuration.x.app_url %>/billing?month=<%= @invoice.month.strftime("%Y-%m") %>
+
+※このメールは送信専用です。

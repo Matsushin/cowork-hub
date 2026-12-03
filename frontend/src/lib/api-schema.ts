@@ -1843,6 +1843,21 @@ export interface components {
             reservations: components["schemas"]["Reservation"][];
             reservations_total: number;
             total: number;
+            /** @description 月次の締めで確定した請求書（締める前の月・今月は null）。確定した後に利用や料金が変わっても、この値は変わらない */
+            invoice: {
+                /** @description 確定した合計（円） */
+                total: number;
+                plan_name: string | null;
+                plan_fee: number;
+                visit_count: number;
+                visits_total: number;
+                reservation_count: number;
+                reservations_total: number;
+                /** Format: date-time */
+                issued_at: string;
+                /** @description AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ） */
+                summary: string | null;
+            } | null;
         };
         Sales: {
             /** @example 2026-11 */
