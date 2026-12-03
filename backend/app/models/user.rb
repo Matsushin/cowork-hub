@@ -13,6 +13,10 @@ class User < ApplicationRecord
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :name, presence: true
   validates :password, length: { minimum: 8 }, allow_nil: true
+  # .invalid（メールの届かないドメイン）は、システムが作るユーザー（SlackBot）だけが使う。
+  # 会員登録やメールアドレスの変更で先に取られると、そのユーザーが管理者にされてしまうため（PR #74 のレビュー）
+  attr_accessor :allow_reserved_email
+  validate :email_domain_not_reserved, if: :will_save_change_to_email_address?, unless: :allow_reserved_email
 
   scope :search, ->(q) {
     q.present? ? where("name LIKE :q OR email_address LIKE :q", q: "%#{sanitize_sql_like(q)}%") : all
@@ -32,5 +36,11 @@ class User < ApplicationRecord
       memberships.active_on(on).find_each { |m| m.update!(ended_on: on - 1) }
       memberships.create!(plan:, started_on: on)
     end
+  end
+
+  private
+
+  def email_domain_not_reserved
+    errors.add(:email_address, :invalid) if email_address.to_s.end_with?(".invalid")
   end
 end

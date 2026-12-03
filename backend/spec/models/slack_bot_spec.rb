@@ -20,12 +20,21 @@ RSpec.describe SlackBot do
       expect(User.where(email_address: SlackBot::EMAIL).count).to eq 1
     end
 
-    it "権限が member に変えられていても admin に戻す" do
+    it "毎回パスワードを作り直す（前のパスワードではログインできない）" do
+      described_class.issue_token!
+      user = User.find_by!(email_address: SlackBot::EMAIL)
+      user.update!(password: "known-password", allow_reserved_email: true)
+
+      described_class.issue_token!
+      expect(User.authenticate_by(email_address: SlackBot::EMAIL, password: "known-password")).to be_nil
+    end
+
+    it "同じアドレスの管理者でないユーザーがいたら、管理者にせず失敗する" do
       described_class.issue_token!
       User.find_by!(email_address: SlackBot::EMAIL).update!(role: :member)
 
-      described_class.issue_token!
-      expect(User.find_by!(email_address: SlackBot::EMAIL)).to be_admin
+      expect { described_class.issue_token! }.to raise_error(SlackBot::NotBotUserError)
+      expect(User.find_by!(email_address: SlackBot::EMAIL)).to be_member
     end
   end
 

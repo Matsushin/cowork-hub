@@ -26,6 +26,8 @@ Slack（#ee-office で @メンション）
 
 - コード：`frontend/src/app/slack/events/route.ts`（受け口）、`frontend/src/lib/slack/`（署名・返信・答えの組み立て）
 - Rails を呼ぶ身元：`backend/app/models/slack_bot.rb`。メールの届かない `slack-bot@ee-office.invalid` の管理者を1人作る
+  - `.invalid` のアドレスは、会員登録でもメールアドレスの変更でも使えない（`User`）。だれかが先に登録して、トークンの発行で管理者にされるのを防ぐ
+  - トークンを発行するたびにパスワードを作り直す（だれも知らない値。ボットはログインしない）。同じアドレスの管理者でないユーザーがいたら、管理者にせず失敗する
 - **回数の上限**：AI の1日の回数の上限（`AI_DAILY_LIMIT`、既定20回）は、この管理者1人分＝チャンネル全体で共有。料金の上限にもなる
 - 利用記録（`AiRequest`）は `analytics` の機能として、Slack ボットの管理者の名前で残る（質問の文章と答えは保存しない）
 - スレッドの前のやり取りは読まない（1回ごとの質問として答える）
@@ -100,4 +102,4 @@ terraform -chdir=infra apply
 
 - terraform.tfvars の4つを消して `terraform apply`（受け口は 404 になる）
 - Slack App をアンインストールする
-- 管理画面の会員一覧で「Slackボット」の権限を member に戻すか、トークンを作り直して捨てる
+- 管理画面の会員一覧で「Slackボット」の権限を member に戻す（ボットのトークンでは集計の API を呼べなくなり〔403〕、`slack_bot:issue_token` も失敗するようになる）
