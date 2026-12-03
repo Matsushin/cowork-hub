@@ -30,14 +30,22 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         {/* 月次の締めで確定した月は、確定した金額を出す（確定した後に利用や料金が変わっても変えない） */}
         <p className="text-3xl font-bold">{yen(bill.invoice?.total ?? bill.total)}</p>
         {bill.invoice?.summary && <p className="mt-2 text-sm">{bill.invoice.summary}</p>}
+        {/* 内訳も、確定した月は請求書の値を出す（合計と内訳の足し算が合うように） */}
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
-          <dt className="text-muted-foreground">月額プラン（{bill.plan?.name ?? "なし"}）</dt>
-          <dd className="text-right">{yen(bill.plan_fee)}</dd>
-          <dt className="text-muted-foreground">ドロップイン利用（{bill.visits.length}回）</dt>
-          <dd className="text-right">{yen(bill.visits_total)}</dd>
-          <dt className="text-muted-foreground">予約（{bill.reservations.length}件）</dt>
-          <dd className="text-right">{yen(bill.reservations_total)}</dd>
+          <dt className="text-muted-foreground">
+            月額プラン（{(bill.invoice ? bill.invoice.plan_name : bill.plan?.name) ?? "なし"}）
+          </dt>
+          <dd className="text-right">{yen(bill.invoice?.plan_fee ?? bill.plan_fee)}</dd>
+          <dt className="text-muted-foreground">ドロップイン利用（{bill.invoice?.visit_count ?? bill.visits.length}回）</dt>
+          <dd className="text-right">{yen(bill.invoice?.visits_total ?? bill.visits_total)}</dd>
+          <dt className="text-muted-foreground">予約（{bill.invoice?.reservation_count ?? bill.reservations.length}件）</dt>
+          <dd className="text-right">{yen(bill.invoice?.reservations_total ?? bill.reservations_total)}</dd>
         </dl>
+        {bill.invoice && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            下の明細は今の記録です。確定した後に変わった分は、確定した金額には含みません。
+          </p>
+        )}
       </Card>
 
       <div className="grid gap-6 md:grid-cols-2">

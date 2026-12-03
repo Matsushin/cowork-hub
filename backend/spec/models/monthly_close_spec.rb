@@ -95,6 +95,25 @@ RSpec.describe MonthlyClose do
     expect(BillingRun.sole.summaries_rejected).to eq 1
   end
 
+  it "1日の夜に送ったときも、2日の23:00を過ぎた回（最後の回の前）で待つのをやめる" do
+    travel_to Time.zone.local(2026, 12, 1, 22, 20)
+    tick
+    travel_to Time.zone.local(2026, 12, 2, 22, 20)
+    expect(tick.status).to eq :summarizing # まだ待つ
+    travel_to Time.zone.local(2026, 12, 2, 23, 20)
+    expect { tick }.to have_enqueued_mail(InvoiceMailer, :issued)
+    expect(summarizer.canceled).to eq [ "batch-1" ]
+  end
+
+  it "期限を過ぎてから手で流したときは、送ってから2時間は待つ" do
+    travel_to Time.zone.local(2026, 12, 4, 10, 0)
+    tick
+    travel_to Time.zone.local(2026, 12, 4, 11, 0)
+    expect(tick.status).to eq :summarizing
+    travel_to Time.zone.local(2026, 12, 4, 12, 0)
+    expect(tick.status).to eq :completed
+  end
+
   it "送ってから25時間たっても終わらなければ、取り消してまとめなしで送る" do
     tick
     travel 26.hours

@@ -386,6 +386,19 @@ components:
             total:
               type: integer
               description: 確定した合計（円）
+            plan_name:
+              type: string
+              nullable: true
+            plan_fee:
+              type: integer
+            visit_count:
+              type: integer
+            visits_total:
+              type: integer
+            reservation_count:
+              type: integer
+            reservations_total:
+              type: integer
             issued_at:
               type: string
               format: date-time
@@ -395,6 +408,12 @@ components:
               description: AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ）
           required:
           - total
+          - plan_name
+          - plan_fee
+          - visit_count
+          - visits_total
+          - reservation_count
+          - reservations_total
           - issued_at
           - summary
           nullable: true

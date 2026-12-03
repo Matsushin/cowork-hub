@@ -53,11 +53,13 @@ RSpec.describe "月次請求", type: :request do
 
   it "月次の締めで確定した月は、確定した請求書（金額・確定日時・まとめ）も返す。まだの月は null" do
     user = create(:user)
-    create(:invoice, user:, month: Date.new(2026, 10, 1), total: 12_345, summary: "10月はご利用がありませんでした。", summary_status: :generated)
+    create(:invoice, user:, month: Date.new(2026, 10, 1), total: 12_345, plan_fee: 12_345, plan_name: "月額",
+                     summary: "10月はご利用がありませんでした。", summary_status: :generated)
     create(:invoice, month: Date.new(2026, 10, 1), total: 999) # 他人
 
     get "/api/billing", params: { month: "2026-10" }, headers: auth_headers(user)
-    expect(json["invoice"]).to include("total" => 12_345, "summary" => "10月はご利用がありませんでした。")
+    expect(json["invoice"]).to include("total" => 12_345, "plan_fee" => 12_345, "plan_name" => "月額", "visits_total" => 0,
+                                       "summary" => "10月はご利用がありませんでした。")
 
     get "/api/billing", params: { month: "2026-11" }, headers: auth_headers(user)
     expect(json["invoice"]).to be_nil

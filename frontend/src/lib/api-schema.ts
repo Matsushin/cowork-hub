@@ -1847,6 +1847,12 @@ export interface components {
             invoice: {
                 /** @description 確定した合計（円） */
                 total: number;
+                plan_name: string | null;
+                plan_fee: number;
+                visit_count: number;
+                visits_total: number;
+                reservation_count: number;
+                reservations_total: number;
                 /** Format: date-time */
                 issued_at: string;
                 /** @description AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ） */

@@ -11,6 +11,12 @@ module MonthlyBillSerializer
       total: bill.total,
       invoice: invoice && {
         total: invoice.total,
+        plan_name: invoice.plan_name,
+        plan_fee: invoice.plan_fee,
+        visit_count: invoice.visit_count,
+        visits_total: invoice.visits_total,
+        reservation_count: invoice.reservation_count,
+        reservations_total: invoice.reservations_total,
         issued_at: invoice.created_at,
         summary: invoice.summary_generated? ? invoice.summary : nil
       }

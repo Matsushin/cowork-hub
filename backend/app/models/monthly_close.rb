@@ -6,13 +6,17 @@
 #   issuing     請求書を作る。対象の会員を少しずつ（find_each）読み、1人ずつ Invoice.issue!（同じ月は1枚だけ）
 #   summarizing AI の「先月のご利用のまとめ」を Claude のバッチ API に送り、終わるのを待つ（終わっていなければ、この回はここまで）
 #               終わったら結果を custom_id で請求書に結び付け、数字を照らし合わせて通ったものだけ使う
-#               送ってから SUMMARY_TIMEOUT を過ぎても終わらなければ、取り消してまとめなしで先へ進む
+#               送ってから25時間か、定期実行の最後の回の前（2日の23:00）になっても終わらなければ、取り消してまとめなしで先へ進む
 #   notifying   お知らせのメールを、まだ送っていない請求書にだけ送る（notified_at で二重に送らない）
 #   completed   完了。もう一度呼んでも何もしない
 #
 # 同じ月の締めが同時に2つ動かないよう、MySQL の名前付きロック（GET_LOCK）を取る。取れなければ何もしない
 class MonthlyClose
   SUMMARY_TIMEOUT = 25.hours # バッチ API の最長（24時間）に少し余裕を持たせる
+  # 定期実行は2日の23:20が最後。その前の回（23:00 を過ぎた回）で、待つのをやめて先へ進む（3日以降は誰も呼ばないため）
+  WINDOW_CLOSES_ON_DAY = 2
+  WINDOW_CLOSES_AT_HOUR = 23
+  MIN_WAIT = 2.hours # 期限を過ぎてから手で流したときも、送ってから少しは待つ
 
   Outcome = Data.define(:status, :message)
 
@@ -103,13 +107,20 @@ class MonthlyClose
     when :ended
       apply_results!(run, @summarizer.results(run.ai_batch_id))
     else
-      return unless @now - run.ai_batch_submitted_at > SUMMARY_TIMEOUT
+      return unless @now >= give_up_at(run)
 
       # 待ちきれない：取り消して、まとめなしで先へ
       @summarizer.cancel(run.ai_batch_id)
       run.invoices.summary_pending.update_all(summary_status: Invoice.summary_statuses[:failed], updated_at: @now)
     end
     run.update!(status: :notifying, **summary_counts(run))
+  end
+
+  # まとめを待つのをやめる時刻：送ってから25時間か、定期実行の最後の回の前（2日の23:00）の早い方。
+  # ただし期限を過ぎてから手で流したときは、送ってから2時間は待つ
+  def give_up_at(run)
+    window = (@month.next_month + (WINDOW_CLOSES_ON_DAY - 1).days).in_time_zone.change(hour: WINDOW_CLOSES_AT_HOUR)
+    [ run.ai_batch_submitted_at + SUMMARY_TIMEOUT, [ window, run.ai_batch_submitted_at + MIN_WAIT ].max ].min
   end
 
   def apply_results!(run, results)
