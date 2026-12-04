@@ -43,8 +43,9 @@ class Invoice < ApplicationRecord
   def voided? = voided_at.present?
 
   # 今の利用・料金で計算し直した値（訂正の前に、確定した値との差を見るため）
-  def current_attributes
-    Visit.auto_check_out_overdue!(user.visits)
+  # auto_check_out: false は、呼び出し側で締め忘れの利用をまとめて締めたとき（管理画面の一覧。会員ごとに書き込まない）
+  def current_attributes(auto_check_out: true)
+    Visit.auto_check_out_overdue!(user.visits) if auto_check_out
     self.class.attributes_from(MonthlyBill.new(user:, month:))
   end
 
@@ -66,16 +67,17 @@ class Invoice < ApplicationRecord
       raise NoChange, "今の利用・料金で計算し直しても変わりません" unless differs_from_current?(attrs)
 
       update!(voided_at: now, void_reason: reason)
-      # 利用の内容が変わっていなければ、AI のまとめはそのまま使える。変わっていれば付けない
-      keep_summary = USAGE_FIELDS.all? { |f| attrs[f] == self[f] }
+      # 利用の内容が変わっていなければ、AI のまとめはそのまま使える。変わっていれば付けない。
+      # まとめを待っている（pending）版は、バッチの結果が古い版の ID で届くので引き継がない
+      keep_summary = summary_generated? && USAGE_FIELDS.all? { |f| attrs[f] == self[f] }
+      # お知らせ済みの印は、新しい版を作るのと同時に付ける（締めの notifying と重なっても、通常のお知らせを二重に送らない）
       self.class.create!(attrs.merge(
-        version: version + 1, reissue_reason: reason,
+        version: version + 1, reissue_reason: reason, notified_at: now,
         summary: keep_summary ? summary : nil,
-        summary_status: keep_summary ? summary_status : :skipped
+        summary_status: keep_summary ? :generated : :skipped
       ))
     end
     InvoiceMailer.with(invoice: successor, previous: self).reissued.deliver_later
-    successor.update!(notified_at: now)
     successor
   end
 

@@ -12,8 +12,10 @@ module Admin
       month = month_param
       run = BillingRun.find_by!(month:)
       invoices = Invoice.where(month:).includes(:user).order(:user_id, :version)
+      # 締め忘れの利用は、会員ごとではなく1回だけまとめて締めてから、今の値を計算する
+      Visit.auto_check_out_overdue!
       render json: BillingRunSerializer.call(run).merge(
-        invoices: invoices.reject(&:voided?).map { |i| AdminInvoiceSerializer.call(i, current: i.current_attributes) },
+        invoices: invoices.reject(&:voided?).map { |i| AdminInvoiceSerializer.call(i, current: i.current_attributes(auto_check_out: false)) },
         voided_invoices: invoices.select(&:voided?).map { |i| AdminInvoiceSerializer.call(i) }
       )
     end
@@ -22,7 +24,7 @@ module Admin
     def advance
       month = month_param
       if month >= Date.current.beginning_of_month
-        return render json: { error: "締められるのは先月より前の月だけです" }, status: :unprocessable_content
+        return render json: { error: "締められるのは先月以前の月だけです" }, status: :unprocessable_content
       end
 
       BillingCloseJob.perform_later(month.iso8601)

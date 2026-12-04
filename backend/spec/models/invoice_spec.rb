@@ -39,6 +39,14 @@ RSpec.describe Invoice do
       expect(new_invoice).to have_attributes(total: 600, summary: "11月は1回ご利用いただきました。", summary_status: "generated")
     end
 
+    it "お知らせ済みの印は新しい版を作るときに付く（締めのお知らせと二重にならない）。まとめを待っている版は引き継がない" do
+      invoice.update!(summary: nil, summary_status: :pending)
+      visit(20, 900)
+      new_invoice = invoice.reissue!(reason: "利用の記録の漏れ")
+      expect(described_class.for_month(month).where(notified_at: nil)).to be_empty
+      expect(new_invoice.summary_status).to eq "skipped"
+    end
+
     it "計算し直しても変わらなければ訂正しない。理由がなければ訂正しない。取り消した版は訂正できない" do
       expect { invoice.reissue!(reason: "念のため") }.to raise_error(Invoice::NoChange)
       expect { invoice.reissue!(reason: " ") }.to raise_error(ArgumentError)
