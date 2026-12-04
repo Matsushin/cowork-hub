@@ -75,6 +75,7 @@
   - AI への指示（`*/prompt.ts`）や道具を変えたら、`cd frontend && npm run eval:booking`（予約）・`npm run eval:analytics`（分析）・`npm run eval:faq`（FAQ）で評価を流し、`evals/*/RESULTS.md` に結果とメモを残す（実際の Claude を呼ぶので料金がかかる。流す前にユーザーに確認する）。分析の評価は開発環境の seed のデモデータ（過去3か月）を使う
   - 画面を変えたら、デモの録画（`docs/ai/demo/`）も `cd frontend && npm run demo:record` で録り直す（実際の Claude を呼ぶので、流す前にユーザーに確認する）
 - 月次の請求の締め（`docs/batch/`）：`MonthlyClose.tick!` が `BillingRun` の状態（issuing → summarizing → notifying → completed）を1段ずつ進める。毎月1日・2日に1時間ごと `bin/rails billing:close`。何回流しても二重にならないこと（請求書は会員・月で一意、バッチの ID は先に保存、`notified_at`）を崩さない
+  - 確定した請求書は書き換えない。訂正は `Invoice#reissue!` で新しい版を出し、古い版は取り消し（`voided_at`）で残す。有効な版だけを見るときは `Invoice.active`（`for_month` は有効な版だけ）。管理画面は `/admin/billing`
   - 「先月のご利用のまとめ」は `InvoiceSummaryBatch`（Claude のバッチ API、Ruby の `anthropic` gem）。AI に名前・メールアドレス・金額を渡さない。文は `InvoiceSummaryCheck` で照らし合わせる。実際に送るテストは料金がかかるので、流す前にユーザーに確認する
 - 秘密情報はコミットしない（本番はSSM / Secrets Manager経由）
 

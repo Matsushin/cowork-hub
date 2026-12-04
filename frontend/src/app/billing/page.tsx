@@ -25,10 +25,15 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <Card className="gap-1 px-5">
         <p className="text-sm text-muted-foreground">
           {formatMonth(month)}のご請求
-          {bill.invoice ? `（${formatDateTime(bill.invoice.issued_at)}に確定）` : month === thisMonth && "（今日までの利用分）"}
+          {bill.invoice
+            ? `（${formatDateTime(bill.invoice.issued_at)}に${bill.invoice.version > 1 ? "訂正" : "確定"}）`
+            : month === thisMonth && "（今日までの利用分）"}
         </p>
         {/* 月次の締めで確定した月は、確定した金額を出す（確定した後に利用や料金が変わっても変えない） */}
         <p className="text-3xl font-bold">{yen(bill.invoice?.total ?? bill.total)}</p>
+        {bill.invoice?.reissue_reason && (
+          <p className="mt-1 text-xs text-muted-foreground">訂正の理由：{bill.invoice.reissue_reason}</p>
+        )}
         {bill.invoice?.summary && <p className="mt-2 text-sm">{bill.invoice.summary}</p>}
         {/* 内訳も、確定した月は請求書の値を出す（合計と内訳の足し算が合うように） */}
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 text-sm">

@@ -36,3 +36,14 @@ RSpec.describe ReservedDomainInterceptor do
     expect(message.perform_deliveries).to be false
   end
 end
+
+RSpec.describe InvoiceMailer, "#reissued" do
+  it "訂正の前後の合計と理由、訂正後の内訳を知らせる" do
+    previous = create(:invoice, month: Date.new(2026, 11, 1), total: 600, voided_at: Time.current, void_reason: "利用の記録の漏れ")
+    invoice = create(:invoice, user: previous.user, month: previous.month, version: 2, total: 1500, visit_count: 2,
+                               visits_total: 1500, reissue_reason: "利用の記録の漏れ")
+    mail = described_class.with(invoice:, previous:).reissued
+    expect(mail.subject).to eq "【ee-office】11月のご利用料金を訂正しました（1,500円）"
+    expect(mail.body.encoded).to include("訂正前の合計：600円", "訂正後の合計：1,500円", "訂正の理由　：利用の記録の漏れ", "（2回）")
+  end
+end

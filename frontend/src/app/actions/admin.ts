@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/lib/api-error";
-import { adminUserSchema, locationSchema, spaceSchema } from "@/lib/schemas";
+import { adminUserSchema, invoiceReissueSchema, locationSchema, spaceSchema } from "@/lib/schemas";
 import { parseInput, success, tryApi } from "@/lib/server/action";
 import { apiFetch } from "@/lib/server/api";
 
@@ -71,4 +71,25 @@ export async function deleteSpace(id: number): Promise<ActionState> {
   if (!result.ok) return result.state;
   revalidatePath("/admin/spaces");
   return success("削除しました");
+}
+
+/** 月次の請求の締めを1回進める（Rails が非同期で動かす。結果は画面を開き直して見る） */
+export async function advanceBillingClose(month: string): Promise<ActionState> {
+  const result = await tryApi(() => apiFetch(`/admin/billing_runs/${month}/advance`, { method: "POST" }));
+  if (!result.ok) return result.state;
+  revalidatePath(`/admin/billing/${month}`);
+  revalidatePath("/admin/billing");
+  return success("締めを進める処理を受け付けました。しばらくしてから開き直してください");
+}
+
+/** 請求書を訂正する（今の値で新しい版を出し、古い版は取り消しとして残す。会員に訂正のお知らせが届く） */
+export async function reissueInvoice(id: number, month: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const input = parseInput(invoiceReissueSchema, formData);
+  if (!input.ok) return input.state;
+  const result = await tryApi(() =>
+    apiFetch(`/admin/invoices/${id}/reissue`, { method: "POST", body: { invoice: { reason: input.data.reason } } }),
+  );
+  if (!result.ok) return result.state;
+  revalidatePath(`/admin/billing/${month}`);
+  return success("訂正しました。会員に訂正のお知らせを送ります");
 }

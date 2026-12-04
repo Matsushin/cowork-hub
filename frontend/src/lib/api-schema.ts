@@ -706,6 +706,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/billing_runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 月次の請求の締めの一覧（新しい月から24か月分） */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 締めの一覧 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRun"][];
+                    };
+                };
+                /** @description 管理者以外 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/billing_runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 対象の月（YYYY-MM） */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** 月次の請求の締め（その月の請求書と、今の値との差・取り消した版） */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description 対象の月（YYYY-MM） */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 締めと請求書 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRunDetail"];
+                    };
+                };
+                /** @description 管理者以外 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description その月の締めがない */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/billing_runs/{id}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 対象の月（YYYY-MM） */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 月次の請求の締めを1回進める（非同期。定期実行を逃した月や、止まった月を手で進める） */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description 対象の月（YYYY-MM） */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 受け付けた */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 今月より後の月は締められない */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invoices/{id}/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 請求書を訂正する（今の利用・料金で新しい版を出し、古い版は取り消しとして残す。会員に訂正のお知らせを送る） */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        invoice: {
+                            /** @description 訂正の理由（会員へのお知らせに載る） */
+                            reason: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description 新しい版 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminInvoice"];
+                    };
+                };
+                /** @description 計算し直しても変わらない・理由がない */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai_requests": {
         parameters: {
             query?: never;
@@ -1855,6 +2067,10 @@ export interface components {
                 reservations_total: number;
                 /** Format: date-time */
                 issued_at: string;
+                /** @description 版（訂正するたびに1つ増える） */
+                version: number;
+                /** @description 訂正の理由（訂正した版だけ） */
+                reissue_reason: string | null;
                 /** @description AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ） */
                 summary: string | null;
             } | null;
@@ -1950,6 +2166,70 @@ export interface components {
                 /** @description 月額プランの料金の合計（ドロップインは0） */
                 plan_amount: number;
             }[];
+        };
+        /** @description 月次の請求の締めの実行の記録（月に1つ） */
+        BillingRun: {
+            /** @example 2026-11 */
+            month: string;
+            /**
+             * @description issuing（請求書を作る）→ summarizing（AI のまとめを待つ）→ notifying（お知らせを送る）→ completed
+             * @enum {string}
+             */
+            status: "issuing" | "summarizing" | "notifying" | "completed";
+            ai_batch_id: string | null;
+            /** Format: date-time */
+            ai_batch_submitted_at: string | null;
+            invoices_count: number;
+            summaries_generated: number;
+            summaries_rejected: number;
+            summaries_failed: number;
+            notified_count: number;
+            input_tokens: number;
+            output_tokens: number;
+            /** @description AI のまとめの料金（米ドル×100万） */
+            cost_micro_usd: number;
+            last_error: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description 管理画面の請求書。確定した値と、今の利用・料金で計算し直した合計（current_total） */
+        AdminInvoice: {
+            id: number;
+            version: number;
+            user: {
+                id: number;
+                name: string;
+            };
+            plan_name: string | null;
+            plan_fee: number;
+            visit_count: number;
+            visits_total: number;
+            reservation_count: number;
+            reservations_total: number;
+            total: number;
+            summary: string | null;
+            /** @enum {string} */
+            summary_status: "pending" | "generated" | "rejected" | "failed" | "skipped";
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            notified_at: string | null;
+            reissue_reason: string | null;
+            /** Format: date-time */
+            voided_at: string | null;
+            void_reason: string | null;
+            /** @description 今の値で計算し直した合計（取り消した版は null） */
+            current_total: number | null;
+            /** @description 確定した値と今の値に差があるか（取り消した版は null） */
+            differs: boolean | null;
+        };
+        BillingRunDetail: components["schemas"]["BillingRun"] & {
+            /** @description 有効な請求書 */
+            invoices: components["schemas"]["AdminInvoice"][];
+            /** @description 訂正で取り消した版 */
+            voided_invoices: components["schemas"]["AdminInvoice"][];
         };
         /** @description 受付のQRコードに入れるチェックイン用のコード。今と1つ前の時間枠のコードが有効 */
         CheckinCode: {

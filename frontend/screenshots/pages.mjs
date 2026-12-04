@@ -22,6 +22,7 @@ export const PAGES = [
   { name: "admin-reservations", dir: "admin/reservations", path: "/admin/reservations", role: "admin" },
   { name: "admin-assistant", dir: "admin/assistant", path: "/admin/assistant", role: "admin" },
   { name: "admin-sales", dir: "admin/sales", path: "/admin/sales", role: "admin" },
+  { name: "admin-billing", dir: "admin/billing", path: "/admin/billing", role: "admin" },
   { name: "admin-spaces", dir: "admin/spaces", path: "/admin/spaces", role: "admin" },
   { name: "admin-users", dir: "admin/users", path: "/admin/users", role: "admin" },
   { name: "admin-user", dir: "admin/users/[id]", path: "/admin/users/2", role: "admin" },
