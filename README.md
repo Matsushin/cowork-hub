@@ -131,9 +131,15 @@ bin/seed-production                     # 初期データを投入
 terraform -chdir=infra output app_url
 ```
 
-本番のアカウント（seedで作成。パスワードはTerraformが生成してSSMに保存）
-- 管理者：`admin@example.com`
-- デモ会員：`demo@example.com`（非公開。面談の相手などに個別に伝える。利用履歴と翌日の会議室予約のサンプル入り）
+本番のアカウント（初期データは seed で作成。パスワードは Terraform が生成して SSM に保存）
+- 管理者（名前「管理者」）：seed では `admin@example.com` で作る
+- デモ会員（名前「会員 太郎」）：seed では `demo@example.com` で作る（非公開。面談の相手などに個別に伝える。利用履歴と翌日の会議室予約のサンプル入り）
+- Slack ボット（名前「Slackボット」）：`slack-bot@ee-office.invalid`。ログインには使わない（[docs/ai/05_Slackボット.md](docs/ai/05_Slackボット.md)）
+
+今の本番では、管理者とデモ会員のメールアドレスを、作ったあとにメールの届くアドレスに変えている（このリポジトリは公開なので、実際のアドレスはここに書かない）。今のアドレスは管理画面の会員一覧で確かめる。
+
+- ログインは今のアドレスで行う。下の SSM のパスワードは作ったときの値なので、あとで変えていれば使えない
+- seed はメールアドレスでアカウントを探すので、`bin/seed-production` を流し直すと `admin@example.com`・`demo@example.com` のアカウントが別に作られる（`infra/ecs.tf` の `SEED_ADMIN_EMAIL`・`SEED_DEMO_EMAIL`）。流し直したときは、管理画面で重複したアカウントを確かめる。今のアドレスを ecs.tf に書くと公開されるので書かない
 
 ```bash
 # 管理者のパスワード
