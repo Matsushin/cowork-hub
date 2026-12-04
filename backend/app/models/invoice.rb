@@ -6,13 +6,22 @@ class Invoice < ApplicationRecord
   #   pending：まだ作っていない／rejected：数字が合わず使わない／failed：作れなかった／skipped：AI を使わない設定
   enum :summary_status, { pending: 0, generated: 1, rejected: 2, failed: 3, skipped: 4 }, prefix: :summary
 
-  scope :for_month, ->(month) { where(month: month.beginning_of_month) }
+  # 訂正（reissue!）で古い版は取り消し（voided_at）にして残す。ふだん使うのは有効な版（active）だけ
+  scope :active, -> { where(voided_at: nil) }
+  scope :for_month, ->(month) { active.where(month: month.beginning_of_month) }
 
-  # 締めの時点の請求（MonthlyBill）から作る。同じ会員・同じ月はすでにあればそれを返す（何回呼んでも1枚）
+  class NoChange < StandardError; end
+
+  # 金額と利用の内容（訂正で比べる項目）
+  SNAPSHOT_FIELDS = %i[plan_name plan_fee visit_count visit_hours visits_total
+                       reservation_count reservation_hours reservations_total total].freeze
+  USAGE_FIELDS = %i[visit_count visit_hours reservation_count reservation_hours].freeze
+
+  # 締めの時点の請求（MonthlyBill）から作る。同じ会員・同じ月の有効な版がすでにあればそれを返す（何回呼んでも1枚）
   def self.issue!(bill)
-    find_by(user: bill.user, month: bill.month) || create!(attributes_from(bill))
+    active.find_by(user: bill.user, month: bill.month) || create!(attributes_from(bill))
   rescue ActiveRecord::RecordNotUnique
-    find_by!(user: bill.user, month: bill.month) # 同時に作られたとき
+    active.find_by!(user: bill.user, month: bill.month) # 同時に作られたとき
   end
 
   def self.attributes_from(bill)
@@ -29,6 +38,45 @@ class Invoice < ApplicationRecord
       reservations_total: bill.reservations_total,
       total: bill.total
     }
+  end
+
+  def voided? = voided_at.present?
+
+  # 今の利用・料金で計算し直した値（訂正の前に、確定した値との差を見るため）
+  def current_attributes
+    Visit.auto_check_out_overdue!(user.visits)
+    self.class.attributes_from(MonthlyBill.new(user:, month:))
+  end
+
+  def differs_from_current?(attrs = current_attributes) = SNAPSHOT_FIELDS.any? { |f| attrs[f] != self[f] }
+
+  # 訂正：今の利用・料金で計算し直した新しい版を出し、この版は取り消しとして残す。会員に訂正のお知らせを送る
+  #   - 確定した請求書は書き換えない（いつ・なぜ・いくらからいくらに変えたかを、取り消した版と新しい版で追える）
+  #   - 計算し直しても変わらなければ NoChange（訂正しない）
+  #   - 同じ請求書を同時に訂正しても、有効な版は DB の一意の制約で1枚だけ
+  # @return [Invoice] 新しい版
+  def reissue!(reason:, now: Time.current)
+    raise ArgumentError, "訂正の理由を入力してください" if reason.blank?
+
+    successor = transaction do
+      lock!
+      raise NoChange, "取り消した版は訂正できません" if voided?
+
+      attrs = current_attributes
+      raise NoChange, "今の利用・料金で計算し直しても変わりません" unless differs_from_current?(attrs)
+
+      update!(voided_at: now, void_reason: reason)
+      # 利用の内容が変わっていなければ、AI のまとめはそのまま使える。変わっていれば付けない
+      keep_summary = USAGE_FIELDS.all? { |f| attrs[f] == self[f] }
+      self.class.create!(attrs.merge(
+        version: version + 1, reissue_reason: reason,
+        summary: keep_summary ? summary : nil,
+        summary_status: keep_summary ? summary_status : :skipped
+      ))
+    end
+    InvoiceMailer.with(invoice: successor, previous: self).reissued.deliver_later
+    successor.update!(notified_at: now)
+    successor
   end
 
   # AI に渡す事実（金額・個人の情報は渡さない。まとめの文に金額を書かせないため）

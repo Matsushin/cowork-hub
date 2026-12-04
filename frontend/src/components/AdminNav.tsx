@@ -10,6 +10,7 @@ const links = [
   { href: "/admin/spaces", label: "スペース" },
   { href: "/admin/reservations", label: "予約" },
   { href: "/admin/sales", label: "売上" },
+  { href: "/admin/billing", label: "請求の締め" },
   { href: "/admin/assistant", label: "AIに聞く" },
 ];
 

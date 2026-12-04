@@ -1,0 +1,19 @@
+<%= @invoice.user.name %> 様
+
+ee-office（ええオフィス）をご利用いただきありがとうございます。
+<%= @invoice.month.year %>年<%= @invoice.month.month %>月のご利用料金を、次のとおり訂正しました。
+
+■ 訂正前の合計：<%= yen(@previous.total) %>
+■ 訂正後の合計：<%= yen(@invoice.total) %>
+■ 訂正の理由　：<%= @invoice.reissue_reason %>
+
+訂正後の内訳
+■ 月額プラン　　　：<%= yen(@invoice.plan_fee) %>（<%= @invoice.plan_name || "プランなし" %>）
+■ ドロップイン利用：<%= yen(@invoice.visits_total) %>（<%= @invoice.visit_count %>回）
+■ 会議室などの予約：<%= yen(@invoice.reservations_total) %>（<%= @invoice.reservation_count %>件）
+
+明細は「請求」の画面でご確認いただけます。
+<%= Rails.configuration.x.app_url %>/billing?month=<%= @invoice.month.strftime("%Y-%m") %>
+
+ご迷惑をおかけし申し訳ありません。
+※このメールは送信専用です。

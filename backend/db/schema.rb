@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_204823) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_191113) do
   create_table "ai_requests", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "feature", null: false
@@ -68,8 +68,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_204823) do
     t.datetime "notified_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "version", default: 1, null: false, comment: "版（訂正するたびに1つ増える）"
+    t.datetime "voided_at", comment: "取り消した日時（新しい版に置き換えた）"
+    t.string "void_reason", comment: "取り消した理由"
+    t.string "reissue_reason", comment: "この版を出した理由（訂正のとき）"
+    t.virtual "active_flag", type: :integer, as: "if((`voided_at` is null),1,NULL)", stored: true
     t.index ["month", "summary_status"], name: "index_invoices_on_month_and_summary_status"
-    t.index ["user_id", "month"], name: "index_invoices_on_user_id_and_month", unique: true
+    t.index ["user_id", "month", "active_flag"], name: "index_invoices_on_user_month_active", unique: true
+    t.index ["user_id", "month", "version"], name: "index_invoices_on_user_id_and_month_and_version", unique: true
     t.index ["user_id"], name: "index_invoices_on_user_id"
   end
 

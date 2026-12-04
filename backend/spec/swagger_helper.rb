@@ -220,9 +220,11 @@ RSpec.configure do |config|
                   reservation_count: { type: :integer },
                   reservations_total: { type: :integer },
                   issued_at: datetime,
+                  version: { type: :integer, description: "版（訂正するたびに1つ増える）" },
+                  reissue_reason: { type: :string, nullable: true, description: "訂正の理由（訂正した版だけ）" },
                   summary: { type: :string, nullable: true, description: "AI が書いた先月のご利用のまとめ（数字を照らし合わせて通ったものだけ）" }
                 },
-                required: %w[total plan_name plan_fee visit_count visits_total reservation_count reservations_total issued_at summary]
+                required: %w[total plan_name plan_fee visit_count visits_total reservation_count reservations_total issued_at version reissue_reason summary]
               })
             },
             required: %w[month plan plan_fee visits visits_total reservations reservations_total total invoice]
@@ -303,6 +305,69 @@ RSpec.configure do |config|
               }
             },
             required: %w[month member_count new_member_count active_member_count by_plan]
+          },
+          BillingRun: {
+            type: :object,
+            description: "月次の請求の締めの実行の記録（月に1つ）",
+            properties: {
+              month: { type: :string, example: "2026-11" },
+              status: { type: :string, enum: BillingRun.statuses.keys, description: "issuing（請求書を作る）→ summarizing（AI のまとめを待つ）→ notifying（お知らせを送る）→ completed" },
+              ai_batch_id: { type: :string, nullable: true },
+              ai_batch_submitted_at: datetime.merge(nullable: true),
+              invoices_count: { type: :integer },
+              summaries_generated: { type: :integer },
+              summaries_rejected: { type: :integer },
+              summaries_failed: { type: :integer },
+              notified_count: { type: :integer },
+              input_tokens: { type: :integer },
+              output_tokens: { type: :integer },
+              cost_micro_usd: { type: :integer, description: "AI のまとめの料金（米ドル×100万）" },
+              last_error: { type: :string, nullable: true },
+              completed_at: datetime.merge(nullable: true),
+              updated_at: datetime
+            },
+            required: %w[month status ai_batch_id ai_batch_submitted_at invoices_count summaries_generated summaries_rejected
+                         summaries_failed notified_count input_tokens output_tokens cost_micro_usd last_error completed_at updated_at]
+          },
+          AdminInvoice: {
+            type: :object,
+            description: "管理画面の請求書。確定した値と、今の利用・料金で計算し直した合計（current_total）",
+            properties: {
+              id: { type: :integer },
+              version: { type: :integer },
+              user: id_name,
+              plan_name: { type: :string, nullable: true },
+              plan_fee: { type: :integer },
+              visit_count: { type: :integer },
+              visits_total: { type: :integer },
+              reservation_count: { type: :integer },
+              reservations_total: { type: :integer },
+              total: { type: :integer },
+              summary: { type: :string, nullable: true },
+              summary_status: { type: :string, enum: Invoice.summary_statuses.keys },
+              issued_at: datetime,
+              notified_at: datetime.merge(nullable: true),
+              reissue_reason: { type: :string, nullable: true },
+              voided_at: datetime.merge(nullable: true),
+              void_reason: { type: :string, nullable: true },
+              current_total: { type: :integer, nullable: true, description: "今の値で計算し直した合計（取り消した版は null）" },
+              differs: { type: :boolean, nullable: true, description: "確定した値と今の値に差があるか（取り消した版は null）" }
+            },
+            required: %w[id version user plan_name plan_fee visit_count visits_total reservation_count reservations_total total
+                         summary summary_status issued_at notified_at reissue_reason voided_at void_reason current_total differs]
+          },
+          BillingRunDetail: {
+            allOf: [
+              ref.("BillingRun"),
+              {
+                type: :object,
+                properties: {
+                  invoices: { type: :array, items: ref.("AdminInvoice"), description: "有効な請求書" },
+                  voided_invoices: { type: :array, items: ref.("AdminInvoice"), description: "訂正で取り消した版" }
+                },
+                required: %w[invoices voided_invoices]
+              }
+            ]
           },
           CheckinCode: {
             type: :object,

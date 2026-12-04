@@ -361,4 +361,92 @@ RSpec.describe "管理", type: :request do
       it_requires_admin
     end
   end
+
+  path "/api/admin/billing_runs" do
+    get "月次の請求の締めの一覧（新しい月から24か月分）" do
+      tags "管理"
+      produces "application/json"
+      response "200", "締めの一覧" do
+        schema type: :array, items: { "$ref" => "#/components/schemas/BillingRun" }
+        before { BillingRun.create!(month: Date.current.prev_month.beginning_of_month, status: :completed) }
+        run_test!
+      end
+      it_requires_admin
+    end
+  end
+
+  path "/api/admin/billing_runs/{id}" do
+    parameter name: :id, in: :path, schema: { type: :string, pattern: '^\d{4}-\d{2}$' }, description: "対象の月（YYYY-MM）"
+
+    get "月次の請求の締め（その月の請求書と、今の値との差・取り消した版）" do
+      tags "管理"
+      produces "application/json"
+      let(:id) { Date.current.prev_month.strftime("%Y-%m") }
+      response "200", "締めと請求書" do
+        schema "$ref" => "#/components/schemas/BillingRunDetail"
+        before do
+          month = Date.current.prev_month.beginning_of_month
+          BillingRun.create!(month:, status: :completed)
+          Invoice.issue!(MonthlyBill.new(user: member, month:))
+        end
+        run_test!
+      end
+      response "404", "その月の締めがない" do
+        schema "$ref" => "#/components/schemas/Error"
+        run_test!
+      end
+      it_requires_admin
+    end
+  end
+
+  path "/api/admin/billing_runs/{id}/advance" do
+    parameter name: :id, in: :path, schema: { type: :string, pattern: '^\d{4}-\d{2}$' }, description: "対象の月（YYYY-MM）"
+
+    post "月次の請求の締めを1回進める（非同期。定期実行を逃した月や、止まった月を手で進める）" do
+      tags "管理"
+      produces "application/json"
+      response "202", "受け付けた" do
+        let(:id) { Date.current.prev_month.strftime("%Y-%m") }
+        run_test!
+      end
+      response "422", "今月より後の月は締められない" do
+        schema "$ref" => "#/components/schemas/Error"
+        let(:id) { Date.current.strftime("%Y-%m") }
+        run_test!
+      end
+    end
+  end
+
+  path "/api/admin/invoices/{id}/reissue" do
+    parameter name: :id, in: :path, schema: { type: :integer }
+
+    post "請求書を訂正する（今の利用・料金で新しい版を出し、古い版は取り消しとして残す。会員に訂正のお知らせを送る）" do
+      tags "管理"
+      produces "application/json"
+      consumes "application/json"
+      parameter name: :body, in: :body, schema: {
+        type: :object,
+        properties: { invoice: { type: :object, properties: { reason: { type: :string, description: "訂正の理由（会員へのお知らせに載る）" } }, required: %w[reason] } },
+        required: %w[invoice]
+      }
+      let(:month) { Date.current.prev_month.beginning_of_month }
+      let(:invoice) { Invoice.issue!(MonthlyBill.new(user: member, month:)) }
+      let(:id) { invoice.id }
+      let(:body) { { invoice: { reason: "利用の記録の漏れ" } } }
+
+      response "200", "新しい版" do
+        schema "$ref" => "#/components/schemas/AdminInvoice"
+        before do
+          invoice
+          create(:visit, user: member, location:, checked_in_at: month.in_time_zone.change(day: 3, hour: 10),
+                         checked_out_at: month.in_time_zone.change(day: 3, hour: 11), amount: 300)
+        end
+        run_test!
+      end
+      response "422", "計算し直しても変わらない・理由がない" do
+        schema "$ref" => "#/components/schemas/Error"
+        run_test!
+      end
+    end
+  end
 end

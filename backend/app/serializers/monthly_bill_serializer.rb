@@ -18,6 +18,8 @@ module MonthlyBillSerializer
         reservation_count: invoice.reservation_count,
         reservations_total: invoice.reservations_total,
         issued_at: invoice.created_at,
+        version: invoice.version,
+        reissue_reason: invoice.reissue_reason,
         summary: invoice.summary_generated? ? invoice.summary : nil
       }
     }

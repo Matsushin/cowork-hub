@@ -29,3 +29,12 @@ test("請求の月はリンクで切り替わり、不正な月は今月とし�
   await expect(page).toHaveURL(/\/billing\?month=\d{4}-\d{2}$/);
   await expect(page.locator("span.min-w-24")).not.toHaveText(current!);
 });
+
+test("管理者は「請求の締め」で月次の締めの一覧を見られる", async ({ page }) => {
+  await page.goto("/login?next=/admin/users");
+  await login(page, ADMIN);
+  await expectLoggedIn(page);
+  await page.getByRole("link", { name: "請求の締め" }).click();
+  await expect(page).toHaveURL("/admin/billing");
+  await expect(page.getByText("毎月1日・2日に、前の月の請求を確定して")).toBeVisible();
+});

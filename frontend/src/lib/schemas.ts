@@ -79,6 +79,11 @@ export const adminUserSchema = z.object({
   plan_id: z.string().optional(),
 });
 
+/** 請求書の訂正（管理者）。理由は会員への訂正のお知らせに載る */
+export const invoiceReissueSchema = z.object({
+  reason: z.string().trim().min(1, "訂正の理由を入力してください").max(200, "200文字以内で入力してください"),
+});
+
 /** 予約の作成（画面の枠選択から組み立てる値。Server Actionは誰でも呼べるので、サーバー側でも型を確かめる） */
 /** QRチェックイン（受付のQRコードの中身。コードが有効かはRailsが判定する） */
 export const checkinSchema = z.object({
