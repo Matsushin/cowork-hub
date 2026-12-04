@@ -57,7 +57,12 @@
     "openapi-typescript": "^7.13.0",
     "prettier": "3.10.1",
     "tailwindcss": "^4",
-    "typescript": "^5",
+    "typescript": "~6.0.3",
     "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }
