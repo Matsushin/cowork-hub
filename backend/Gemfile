@@ -21,8 +21,10 @@ gem "pundit"
 gem "solid_queue"
 # 本番のメールを Amazon SES の API で送る（タスクの IAM ロールで送るので、SMTP のパスワードを持たない）
 gem "aws-actionmailer-ses"
-# 月次の請求の締めで、会員ごとの「先月のご利用のまとめ」を Claude のバッチ API で作る
-gem "anthropic"
+# 月次の請求の締めで、会員ごとの「先月のご利用のまとめ」を Claude のバッチ API で作る。
+# 読み込むだけでメモリを約70MB使い、Web・ジョブのすべてのプロセスに載って本番のタスク（512MB）があふれたので（2026-12-08）、
+# 起動時には読み込まず、使うときだけ読み込む（InvoiceSummaryBatch#client）
+gem "anthropic", require: false
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
