@@ -36,6 +36,10 @@ RSpec.describe InvoiceSummaryBatch do
     expect(results[3].status).to eq :failed
   end
 
+  it "anthropic の gem は起動時には読み込まない（メモリを約70MB使うため。締めで使うときだけ読み込む）" do
+    expect($LOADED_FEATURES.grep(%r{/anthropic-[\d.]+/lib/anthropic\.rb\z})).to be_empty
+  end
+
   it "料金はバッチの料金（通常の半額）で計算する" do
     usage = { input_tokens: 1_000_000, output_tokens: 100_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
     expect(described_class.cost_micro_usd(usage)).to eq 3_000_000 # 2ドル + 1ドル

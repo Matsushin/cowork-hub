@@ -74,7 +74,13 @@ class InvoiceSummaryBatch
 
   private
 
-  def client = (@client ||= Anthropic::Client.new) # ANTHROPIC_API_KEY を読む
+  # anthropic の gem は締めのときだけ読み込む（Gemfile で require: false。常に読み込むとメモリを約70MB使う）
+  def client
+    @client ||= begin
+      require "anthropic"
+      Anthropic::Client.new # ANTHROPIC_API_KEY を読む
+    end
+  end
 
   def usage_of(message)
     u = message.usage

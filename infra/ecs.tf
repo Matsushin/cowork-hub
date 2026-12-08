@@ -108,7 +108,7 @@ resource "aws_ecs_task_definition" "backend" {
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = 256
-  memory                   = 512
+  memory                   = 1024 # 512MB では足りず OOM で落ちた（2026-12-08）。Rails・Solid Queue のプロセスに余裕を持たせる
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
 
