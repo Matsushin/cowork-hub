@@ -120,6 +120,24 @@ cd frontend && npm run test:e2e   # docker compose up -d で起動しておく
 
 ## AWSへのデプロイ
 
+Terraform の state は S3 バケット `matsushin-cowork-hub-tfstate` に置いています（`infra/versions.tf`）。新しい PC では `terraform init` するだけで続きから使えます。
+
+### Terraform の state（S3）
+
+バケットは Terraform の管理外で、最初に1回だけ作ります。
+
+```bash
+B=matsushin-cowork-hub-tfstate
+aws s3api create-bucket --bucket $B --region ap-northeast-1 --create-bucket-configuration LocationConstraint=ap-northeast-1
+aws s3api put-public-access-block --bucket $B --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket $B --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket $B --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+```
+
+ローカルの state から移すとき（1回だけ）：`cd infra && terraform init -migrate-state` → `terraform plan` で「No changes」を確認 → 手元の `terraform.tfstate*` を消す。
+
+### 初めて作るとき
+
 ```bash
 cd infra
 terraform init

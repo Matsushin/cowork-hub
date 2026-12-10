@@ -16,8 +16,16 @@ terraform {
     }
   }
 
-  # 学習用のためローカルにstateを置く（.gitignore済み）。
-  # チーム運用する場合はS3バックエンドに移行する。
+  # state は S3 に置く（暗号化・バージョン管理あり）。PC を替えても `terraform init` だけで続きから使える。
+  # バケットは Terraform の管理外で先に作る（作り方は README の「Terraform の state（S3）」）。
+  # use_lockfile：S3 だけで同時実行を防ぐロック（DynamoDB は不要）
+  backend "s3" {
+    bucket       = "matsushin-cowork-hub-tfstate"
+    key          = "cowork-hub/terraform.tfstate"
+    region       = "ap-northeast-1"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
