@@ -20,5 +20,5 @@ bw=int(W*.045); gap=int(W*.025); base=int(cy+th//2); bx=int(W*.585)
 for k,h in enumerate([.09,.15,.22]):
     xx=bx+k*(bw+gap); d.rounded_rectangle((xx,base-int(W*h),xx+bw,base),radius=bw//3,fill=(16,185,129))
 img=img.resize((S,S),Image.LANCZOS)
-img.save("/private/tmp/claude-501/s/885650098021/scratchpad/icon/ee-office-slack-icon.png")
+img.save(Path(__file__).with_name("ee-office-slack-icon.png"))
 print(font.getname())
