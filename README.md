@@ -140,7 +140,7 @@ flowchart LR
   budgets --> sns
   sns --> chatbot --> slackAlerts
 
-  incidentRule["EventBridge ルール<br/>（30分ごと）"]
+  incidentRule["EventBridge ルール<br/>（30分ごと・夜間停止中を除く）"]
   incident["GitHub Actions<br/>incident.yml"]
   sentry["Sentry"]
   issue["Issue<br/>→ AI が原因を調べてコメント"]
