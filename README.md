@@ -64,12 +64,93 @@ infra/      Terraform（VPC / ALB / ECS Fargate / RDS MySQL / ECR）
 bin/        デプロイ・seed用スクリプト
 ```
 
+### 本番の構成図
+
+`infra/` の Terraform で作っている本番環境（AWS 東京リージョン）です。
+
+```mermaid
+flowchart LR
+  user["ブラウザ<br/>（会員・運営者）"]
+  slack["Slack<br/>（#ee-office から質問）"]
+
+  subgraph aws["AWS（東京リージョン）"]
+    alb["ALB<br/>ee-office.matsushin.tech<br/>HTTPS:443（HTTP:80 は転送）"]
+    subgraph public["パブリックサブネット（2つの AZ）"]
+      fe["ECS Fargate：frontend<br/>Next.js"]
+      be["ECS Fargate：backend<br/>Rails API＋Solid Queue"]
+    end
+    subgraph private["プライベートサブネット（2つの AZ）"]
+      rds[("RDS MySQL 8.4")]
+    end
+    ses["Amazon SES<br/>（予約のお知らせメール）"]
+    ecr["ECR<br/>（コンテナイメージ）"]
+    ssm["SSM パラメータストア・Secrets Manager<br/>（秘密の値）"]
+  end
+
+  claude["Claude API"]
+  sentry["Sentry<br/>（エラー）"]
+
+  user -->|"画面（Basic 認証）"| alb
+  slack -->|"/slack/events"| alb
+  alb -->|"/api/* 以外"| fe
+  fe -->|"/api/*（ALB を通る。<br/>X-Internal-Api-Key が合うものだけ）"| be
+  be --> rds
+  be --> ses
+  ecr -.->|"イメージ"| public
+  ssm -.->|"起動時に環境変数へ"| public
+  public --> claude
+  public -.-> sentry
 ```
-            ┌──────────── ALB（HTTP:80） ────────────┐
- ブラウザ → │  /api/*  → ECS: backend（Rails）        │ → RDS MySQL（プライベートサブネット）
-            │  その他  → ECS: frontend（Next.js）     │
-            └────────────────────────────────────────┘
+
+- ブラウザは Rails を直接呼びません。Next.js のサーバーが、ALB を通して `/api/*` を呼びます。ALB は、決まったヘッダー（`X-Internal-Api-Key`）が合うものだけを Rails に通します
+- ECS のタスクは、NAT ゲートウェイの費用を抑えるためパブリックサブネットに置き、セキュリティグループで ALB からの通信だけを受けます。RDS はプライベートサブネットに置き、ECS からだけ接続できます
+- DNS はレンタルサーバー側で管理していて、CNAME で ALB に向けています（[独自ドメインでHTTPS化する](#独自ドメインでhttps化する)）
+
+定期実行・監視・通知の流れは次のとおりです。
+
+```mermaid
+flowchart LR
+  subgraph scheduler["EventBridge Scheduler（日本時間）"]
+    autoCheckOut["毎時5分<br/>自動チェックアウト"]
+    billingClose["毎月1・2日<br/>請求の締め"]
+    nightStop["20:00 停止・3:00 起動"]
+  end
+
+  oneOff["ECS：単発のタスク<br/>bin/rails visits:auto_check_out など"]
+  services["ECS サービス<br/>backend・frontend"]
+
+  autoCheckOut --> oneOff
+  billingClose --> oneOff
+  nightStop -->|"タスクの数を 0 ⇄ 元に戻す"| services
+
+  ecsEvents["EventBridge ルール<br/>（ECS のイベント）"]
+  notifyLambda["Lambda<br/>デプロイ・停止・起動の知らせ"]
+  alarms["CloudWatch アラーム<br/>エラー・可用性・性能・タスクの異常終了"]
+  budgets["AWS Budgets<br/>（月の費用）"]
+  sns["SNS"]
+  chatbot["Amazon Q Developer<br/>in chat applications"]
+  slackAlerts["Slack"]
+
+  services --> ecsEvents
+  oneOff --> ecsEvents
+  ecsEvents --> notifyLambda
+  ecsEvents -->|"異常終了"| alarms
+  notifyLambda --> sns
+  alarms --> sns
+  budgets --> sns
+  sns --> chatbot --> slackAlerts
+
+  incidentRule["EventBridge ルール<br/>（30分ごと）"]
+  incident["GitHub Actions<br/>incident.yml"]
+  sentry["Sentry"]
+  issue["Issue<br/>→ AI が原因を調べてコメント"]
+
+  incidentRule -->|"workflow_dispatch"| incident
+  incident -->|"新しいエラーを取得"| sentry
+  incident --> issue
 ```
+
+それぞれの詳しい内容は [夜間停止](#夜間停止)・[監視とSlack通知](#監視とslack通知)・[本番エラーを Issue にして AI に調べさせる](#本番エラーを-issue-にして-ai-に調べさせる) を参照してください。
 
 フロントエンドは、データの取得を **Server Components**、更新を **Server Actions** で行います。どちらもNext.jsのサーバーからRails APIを呼ぶので、ブラウザがRailsを直接呼ぶことはありません。
 
