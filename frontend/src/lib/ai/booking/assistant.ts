@@ -2,7 +2,7 @@ import "server-only";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { apiFetch } from "@/lib/server/api";
 import type { Availability, LocationDetail } from "@/lib/types";
-import { runAiFeature, type AiRunResult } from "../run";
+import { runAiFeature, type AiRunResult, type RunAiOptions } from "../run";
 import { checkCandidate } from "./check";
 import { BOOKING_SYSTEM_PROMPT, buildBookingContext } from "./prompt";
 import { assistantReplySchema, type AssistantReply, type HistoryItem, type VerifiedCandidate } from "./schema";
@@ -26,12 +26,15 @@ export async function runBookingAssistant({
   now = new Date(),
   api = apiFetch,
   effort,
+  onProgress,
 }: {
   history: HistoryItem[];
   message: string;
   now?: Date;
   api?: typeof apiFetch;
   effort?: "low" | "medium" | "high";
+  /** 応答を読みながら知らせる（画面に少しずつ出すため。runAiFeature を参照） */
+  onProgress?: RunAiOptions["onProgress"];
 }): Promise<BookingAssistantResult> {
   const run = await runAiFeature({
     feature: "booking",
@@ -41,6 +44,7 @@ export async function runBookingAssistant({
     format: betaZodOutputFormat(assistantReplySchema),
     effort,
     api,
+    onProgress,
   });
 
   if (run.status === "refused") return { kind: "refuse", message: REFUSED_MESSAGE, candidates: [], rejected: [], run };

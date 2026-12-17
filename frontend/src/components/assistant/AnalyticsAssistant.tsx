@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { askAnalyticsAssistant } from "@/app/actions/analytics";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatFigure, type AnalyticsResult } from "@/lib/ai/analytics/schema";
+import { useAiStream } from "./use-ai-stream";
 
 type Answer = Extract<AnalyticsResult, { ok: true }> & { question: string };
 
@@ -21,15 +22,18 @@ export function AnalyticsAssistant() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
-  const [pending, startTransition] = useTransition();
+  const { pending, step, run } = useAiStream<AnalyticsResult>();
 
   const ask = (text: string) => {
     const question = text.trim();
     if (!question || pending) return;
     setError(null);
     setInput("");
-    startTransition(async () => {
-      const result = await askAnalyticsAssistant(question);
+    void (async () => {
+      const result = (await run(() => askAnalyticsAssistant(question))) ?? {
+        ok: false as const,
+        error: "通信が切れました。もう一度お試しください。",
+      };
       if (!result.ok) {
         setError(result.error);
         setInput(question);
@@ -37,7 +41,7 @@ export function AnalyticsAssistant() {
       }
       setRemaining(result.remainingToday);
       setAnswers((a) => [{ ...result, question }, ...a]);
-    });
+    })();
   };
 
   return (
@@ -85,7 +89,11 @@ export function AnalyticsAssistant() {
           {error}
         </p>
       )}
-      {pending && <p className="text-sm text-muted-foreground">集計しています…（20秒ほどかかります）</p>}
+      {pending && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {step ?? "質問を読んでいます"}…（20秒ほどかかります）
+        </p>
+      )}
 
       <ol className="space-y-4" aria-live="polite">
         {answers.map((a, i) => (

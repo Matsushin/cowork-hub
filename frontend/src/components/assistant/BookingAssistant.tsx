@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { askBookingAssistant } from "@/app/actions/assistant";
 import { createReservation } from "@/app/actions/member";
 import { ActionButton } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { HistoryItem, VerifiedCandidate } from "@/lib/ai/booking/schema";
+import type { AssistantResult, HistoryItem, VerifiedCandidate } from "@/lib/ai/booking/schema";
 import { formatDateTime, formatTime, spaceKindLabel, yen } from "@/lib/format";
+import { useAiStream } from "./use-ai-stream";
 
 type Turn = HistoryItem & { candidates?: VerifiedCandidate[] };
 
@@ -23,7 +24,7 @@ export function BookingAssistant() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
-  const [pending, startTransition] = useTransition();
+  const { pending, step, run } = useAiStream<AssistantResult>();
 
   const send = (text: string) => {
     const message = text.trim();
@@ -32,8 +33,11 @@ export function BookingAssistant() {
     const history: HistoryItem[] = turns.map(({ role, text }) => ({ role, text }));
     setTurns((t) => [...t, { role: "user", text: message }]);
     setInput("");
-    startTransition(async () => {
-      const result = await askBookingAssistant(history, message);
+    void (async () => {
+      const result = (await run(() => askBookingAssistant(history, message))) ?? {
+        ok: false as const,
+        error: "通信が切れました。もう一度お試しください。",
+      };
       if (!result.ok) {
         setError(result.error);
         // 失敗した入力は会話に残さず、入力欄に戻す（言い直せるように）
@@ -43,7 +47,7 @@ export function BookingAssistant() {
       }
       setRemaining(result.remainingToday);
       setTurns((t) => [...t, { role: "assistant", text: result.message, candidates: result.candidates }]);
-    });
+    })();
   };
 
   return (
@@ -79,7 +83,11 @@ export function BookingAssistant() {
             )}
           </li>
         ))}
-        {pending && <li className="text-sm text-muted-foreground">空きを調べています…</li>}
+        {pending && (
+          <li className="text-sm text-muted-foreground" role="status">
+            {step ?? "考えています"}…
+          </li>
+        )}
       </ol>
 
       {error && (

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { askFaq } from "@/app/actions/faq";
 import { Button } from "@/components/ui/button";
 import type { FaqResult } from "@/lib/ai/faq/schema";
+import { useAiStream } from "./use-ai-stream";
 
 type Answer = Extract<FaqResult, { ok: true }> & { question: string };
 
@@ -14,15 +15,20 @@ export function FaqBot() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
-  const [pending, startTransition] = useTransition();
+  const { pending, step, draft, run } = useAiStream<FaqResult>();
+  const [asking, setAsking] = useState("");
 
   const ask = (text: string) => {
     const question = text.trim();
     if (!question || pending) return;
     setError(null);
     setInput("");
-    startTransition(async () => {
-      const result = await askFaq(question);
+    setAsking(question);
+    void (async () => {
+      const result = (await run(() => askFaq(question))) ?? {
+        ok: false as const,
+        error: "通信が切れました。もう一度お試しください。",
+      };
       if (!result.ok) {
         setError(result.error);
         setInput(question);
@@ -30,7 +36,7 @@ export function FaqBot() {
       }
       setRemaining(result.remainingToday);
       setAnswers((a) => [{ ...result, question }, ...a]);
-    });
+    })();
   };
 
   return (
@@ -74,9 +80,20 @@ export function FaqBot() {
           {error}
         </p>
       )}
-      {pending && <p className="text-sm text-muted-foreground">ご利用ルールを調べています…</p>}
-
       <ol className="space-y-3" aria-live="polite">
+        {pending && (
+          // 答えの下書き。根拠の番号は、答えが出そろってから付ける
+          <li className="space-y-2 rounded-md border border-border p-3">
+            <p className="text-sm font-medium">Q. {asking}</p>
+            {draft ? (
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{draft.replaceAll("**", "")}</p>
+            ) : (
+              <p className="text-sm text-muted-foreground" role="status">
+                {step ?? "ご利用ルールを調べています"}…
+              </p>
+            )}
+          </li>
+        )}
         {answers.map((a, i) => (
           <li key={answers.length - i} className="space-y-2 rounded-md border border-border p-3">
             <p className="text-sm font-medium">Q. {a.question}</p>
