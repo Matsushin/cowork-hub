@@ -426,6 +426,12 @@ terraform -chdir=infra apply -var desired_count=0
 
 通知の Lambda 自体が失敗したときは、アラーム（`cowork-hub-service-notify-errors`）が届きます。
 
+#### DB のパスワードの自動変更と backend の入れ替え
+
+RDS が Secrets Manager で管理する DB のパスワードは7日ごとに自動で変わります。backend はタスクの起動時にパスワードを受け取るので、起動後に変わると古いままになり、Solid Queue が DB につなぎ直せずに落ち続けます（CPU・メモリのアラームが鳴る）。
+そのため、変更が終わったら（`RotationSucceeded`）EventBridge → Lambda（`infra/db_password_rotation.tf`）で backend を入れ替えます（`forceNewDeployment`。新しいタスクが正常になってから古いタスクを止めます）。入れ替えが済むと、上の「デプロイの完了」が Slack に届きます。
+入れ替えの Lambda が失敗したときは、アラーム（`cowork-hub-redeploy-backend-errors`）が届きます。手で入れ替えるときは `aws ecs update-service --cluster cowork-hub --service backend --force-new-deployment` です。
+
 問題が起きたときと、元に戻ったときの両方を通知します。費用はアラーム15件で月200〜300円程度です（ログのメトリクスフィルターは無料、Budgets は2件まで無料）。
 
 ### Slack につなぐ
