@@ -20,8 +20,11 @@ export function useAiStream<R>() {
     try {
       return await readAiStream(await start(), (chunk) => {
         if (chunk.type === "step") setStep(chunk.label);
-        else if (chunk.type === "reset") setDraft("");
-        else setDraft((d) => d + chunk.text);
+        else if (chunk.type === "reset") {
+          setDraft("");
+          // 道具を使い終えて次の呼び出しに入った。道具の文が残ったままだと、まだ検索しているように見える
+          setStep((s) => (s === null ? s : "答えをまとめています"));
+        } else setDraft((d) => d + chunk.text);
       });
     } catch (e) {
       console.error("AI の応答を受け取れませんでした", e);
