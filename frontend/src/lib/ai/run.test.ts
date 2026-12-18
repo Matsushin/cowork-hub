@@ -9,12 +9,33 @@ vi.mock("@/lib/server/api", () => ({ apiFetch: (...args: unknown[]) => apiFetch(
 // SDK の tool runner は、API を呼ぶたびの応答（message）を順に返す。ここでは決まった応答を返す偽物にする
 let messages: unknown[] = [];
 let runnerError: Error | undefined;
-const toolRunner = vi.fn<(params: unknown) => AsyncIterable<unknown>>(() => ({
+const toolRunner = vi.fn<(params: unknown) => AsyncIterable<unknown>>((params) => ({
   async *[Symbol.asyncIterator]() {
-    for (const m of messages) yield m;
+    const streaming = (params as { stream?: boolean }).stream;
+    for (const m of messages) yield streaming ? fakeStream(m as FakeMessage) : m;
     if (runnerError) throw runnerError;
   },
 }));
+
+// stream: true のときの1回分（BetaMessageStream）の偽物。finalMessage で、応答の中身からイベントを順に起こす
+type FakeMessage = { content: { type: string; name?: string; text?: string }[] };
+function fakeStream(m: FakeMessage) {
+  const handlers: Record<string, ((...args: unknown[]) => void)[]> = {};
+  return {
+    on(event: string, cb: (...args: unknown[]) => void) {
+      (handlers[event] ??= []).push(cb);
+      return this;
+    },
+    async finalMessage() {
+      for (const block of m.content) {
+        handlers.streamEvent?.forEach((cb) => cb({ type: "content_block_start", content_block: block }));
+        if (block.type === "text")
+          for (const part of block.text!.match(/.{1,2}/gu) ?? []) handlers.text?.forEach((cb) => cb(part));
+      }
+      return m;
+    },
+  };
+}
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@anthropic-ai/sdk")>();
   class FakeAnthropic {
@@ -114,5 +135,43 @@ describe("runAiFeature", () => {
     runnerError = new Error("接続できない");
     await expect(runAiFeature(options)).rejects.toThrow("接続できない");
     expect(patchBody()).toMatchObject({ status: "failed", error_code: "unexpected" });
+  });
+
+  it("onProgress を渡すとストリーミングで受け取り、道具の開始と文の続きを知らせる。記録は同じ", async () => {
+    messages = [
+      message("tool_use", [{ type: "tool_use", id: "t1", name: "search_locations", input: {} }]),
+      message("end_turn", [{ type: "text", text: "候補です" }]),
+    ];
+    const events: unknown[] = [];
+    const result = await runAiFeature({ ...options, onProgress: (e) => events.push(e) });
+    expect((toolRunner.mock.calls.at(-1)![0] as { stream: boolean }).stream).toBe(true);
+    expect(events).toEqual([
+      { type: "turn" },
+      { type: "tool", name: "search_locations" },
+      { type: "turn" },
+      { type: "text", text: "候補" },
+      { type: "text", text: "です" },
+    ]);
+    expect(result).toMatchObject({ status: "succeeded", toolCalls: 1 });
+    expect(patchBody()).toMatchObject({ status: "succeeded", tool_calls: 1 });
+  });
+
+  it("知らせる側が失敗しても、AI の処理と記録は止めない", async () => {
+    messages = [message("end_turn", [{ type: "text", text: "ok" }])];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await runAiFeature({
+      ...options,
+      onProgress: () => {
+        throw new Error("画面が閉じられた");
+      },
+    });
+    expect(result.status).toBe("succeeded");
+    expect(patchBody()).toMatchObject({ status: "succeeded" });
+  });
+
+  it("onProgress がなければストリーミングしない（Slack ボット・評価）", async () => {
+    messages = [message("end_turn", [{ type: "text", text: "ok" }])];
+    await runAiFeature(options);
+    expect((toolRunner.mock.calls.at(-1)![0] as { stream: boolean }).stream).toBe(false);
   });
 });

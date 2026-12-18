@@ -1,9 +1,11 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import type { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream";
 import type { BetaRunnableTool } from "@anthropic-ai/sdk/lib/tools/BetaRunnableTool";
 import { ApiError } from "@/lib/api-error";
 import { apiFetch } from "@/lib/server/api";
 import type { AiRequest } from "@/lib/types";
+import type { AiProgressEvent } from "./progress";
 import { toolsFor, type AiFeature } from "./tools";
 import { addUsage, costMicroUsd, emptyUsage, PRICES_PER_MTOK, type AiModel, type TokenUsage } from "./usage";
 
@@ -36,6 +38,11 @@ export type RunAiOptions = {
   extraTools?: BetaRunnableTool[];
   /** Rails API を呼ぶ関数。既定はログイン中の会員の Cookie を使う apiFetch（評価では評価用の会員のトークンを使うものに差し替える） */
   api?: typeof apiFetch;
+  /**
+   * 応答を読みながら知らせる（画面に少しずつ出すため）。渡すと Claude の応答をストリーミングで受け取る。
+   * Slack ボット・評価では渡さない（結果は同じ）
+   */
+  onProgress?: (event: AiProgressEvent) => void;
 };
 
 export type AiRunResult = {
@@ -71,6 +78,7 @@ export async function runAiFeature({
   effort = "low",
   extraTools = [],
   api = apiFetch,
+  onProgress,
 }: RunAiOptions): Promise<AiRunResult> {
   const sdk = anthropic();
 
@@ -94,6 +102,7 @@ export async function runAiFeature({
 
   try {
     const runner = sdk.beta.messages.toolRunner({
+      stream: Boolean(onProgress),
       model: AI_MODEL,
       max_tokens: 16000,
       max_iterations: maxIterations,
@@ -110,7 +119,10 @@ export async function runAiFeature({
       tools: [...toolsFor(feature, api), ...extraTools],
       messages,
     });
-    for await (const message of runner) {
+    for await (const item of runner) {
+      const message = onProgress
+        ? await follow(item as BetaMessageStream, onProgress)
+        : (item as Anthropic.Beta.Messages.BetaMessage);
       usage = addUsage(usage, message.usage);
       toolCalls += message.content.filter((block) => block.type === "tool_use").length;
       final = message;
@@ -161,4 +173,26 @@ export async function runAiFeature({
     durationMs: Date.now() - startedAt,
     toolCalls,
   };
+}
+
+/** ストリーミングの1回分を読み、道具を使い始めたこと・文の続きを知らせる。最後に、その回の応答全体を返す */
+async function follow(
+  stream: BetaMessageStream,
+  onProgress: (event: AiProgressEvent) => void,
+): Promise<Anthropic.Beta.Messages.BetaMessage> {
+  // 知らせる側の失敗（画面を閉じたなど）で、AI の処理と利用記録を止めない
+  const notify = (event: AiProgressEvent) => {
+    try {
+      onProgress(event);
+    } catch (e) {
+      console.error("AI の進み具合を知らせられませんでした", e);
+    }
+  };
+  notify({ type: "turn" });
+  stream.on("streamEvent", (event) => {
+    if (event.type === "content_block_start" && event.content_block.type === "tool_use")
+      notify({ type: "tool", name: event.content_block.name });
+  });
+  stream.on("text", (delta) => notify({ type: "text", text: delta }));
+  return stream.finalMessage();
 }
