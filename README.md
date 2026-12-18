@@ -581,6 +581,6 @@ gh variable set SENTRY_PROJECTS --body "<Rails用のID>,<Next.js用のID>"
 
 - 独自ドメインを指定しない場合はHTTPのみ。パスワードやトークンが平文で流れるので、**HTTPS化するまでは本番利用しない**
 - Next.jsのサーバー → Rails は、HTTPS化してもALB（インターネット側）を経由する。内部通信（Service Connect）にはしていない
-- Terraformのstateをローカルに置いている（チームで使う場合はS3バックエンドへ）
+- Terraformのstateを置くS3バケットは、Terraformの管理外で手で作っている（手順は「Terraform の state（S3）」）。ロックは `use_lockfile` の S3 だけ
 - NAT Gatewayを使わず、ECSタスクをパブリックサブネットに置いている（セキュリティグループでALBからの通信だけ許可）
 - RDSはシングルAZで、削除時にスナップショットを作らない
