@@ -1,7 +1,7 @@
 import "server-only";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { apiFetch } from "@/lib/server/api";
-import { runAiFeature, type AiRunResult } from "../run";
+import { runAiFeature, type AiRunResult, type RunAiOptions } from "../run";
 import { ANALYTICS_SYSTEM_PROMPT, buildAnalyticsContext } from "./prompt";
 import { analyticsReplySchema, type AnalyticsReply, type AnalyticsSource, type CheckedFigure } from "./schema";
 import { collectNumbers, extractNumbers, isSupported } from "./verify";
@@ -25,11 +25,14 @@ export async function runAnalyticsAssistant({
   now = new Date(),
   api = apiFetch,
   effort,
+  onProgress,
 }: {
   question: string;
   now?: Date;
   api?: typeof apiFetch;
   effort?: "low" | "medium" | "high";
+  /** 応答を読みながら知らせる（画面に少しずつ出すため。runAiFeature を参照） */
+  onProgress?: RunAiOptions["onProgress"];
 }): Promise<AnalyticsAssistantResult> {
   // 道具が受け取った結果を残す（照らし合わせと「使ったデータ」の表示のため）。利用記録（/ai_requests）は除く
   const results: { path: string; data: unknown }[] = [];
@@ -48,6 +51,7 @@ export async function runAnalyticsAssistant({
     maxIterations: 10,
     effort,
     api: recording,
+    onProgress,
   });
   const calls = results.map((r) => r.path);
   const sources = describeSources(calls);

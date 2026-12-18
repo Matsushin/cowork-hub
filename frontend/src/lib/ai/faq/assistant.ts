@@ -2,7 +2,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { apiFetch } from "@/lib/server/api";
-import { runAiFeature, type AiRunResult } from "../run";
+import { runAiFeature, type AiRunResult, type RunAiOptions } from "../run";
 import { FAQ_SYSTEM_PROMPT } from "./prompt";
 import type { FaqSegment, FaqSource } from "./schema";
 import { RULE_CHUNKS, ruleHref, searchRules } from "./search";
@@ -59,10 +59,13 @@ export async function runFaqAssistant({
   question,
   api = apiFetch,
   effort,
+  onProgress,
 }: {
   question: string;
   api?: typeof apiFetch;
   effort?: "low" | "medium" | "high";
+  /** 応答を読みながら知らせる（画面に少しずつ出すため。runAiFeature を参照） */
+  onProgress?: RunAiOptions["onProgress"];
 }): Promise<FaqAssistantResult> {
   const searches: FaqAssistantResult["searches"] = [];
   const calls: string[] = [];
@@ -78,6 +81,7 @@ export async function runFaqAssistant({
     extraTools: [searchRulesTool((query, ids) => searches.push({ query, ids }))],
     effort,
     api: recording,
+    onProgress,
   });
 
   if (run.status === "refused")

@@ -100,6 +100,7 @@
 - AI 機能（`docs/ai/`）：Claude の呼び出しは Next.js のサーバーが行い、Rails は利用記録（`AiRequest`）と会員ごとの1日の回数の上限（`AI_DAILY_LIMIT`、既定20回）を持つ。
   相談の前に `POST /api/ai_requests`（上限なら429）、後に `PATCH /api/ai_requests/:id` でトークン数・料金・応答時間を書く。入力の文章や AI の回答は保存しない
   - Next.js 側の入り口は `lib/ai/run.ts` の `runAiFeature`（記録・回数の上限・Claude の呼び出し・usage の記録をまとめて行う）。モデルは `claude-opus-5-5`
+  - 画面の Server Action は `lib/ai/progress.ts` の `streamAi` でストリームを返し、途中の様子（使っている道具・FAQ の文の続き）を送る。予約・分析は照らし合わせる前の文を流さない（`docs/ai/README.md`「応答を少しずつ表示する」）
   - AI の道具は `lib/ai/allowlist.json`（許可リスト）から `scripts/gen-ai-tools.mjs` が仕様書をもとに作る。GET だけ。足すときは `docs/ai/02_AIに渡す操作.md` に理由を書く
   - 道具は会員本人のトークンで `apiFetch` を呼ぶ（見てよい範囲は Pundit が決める）。引数は `tool-request.ts` で型と形を確かめてからパスに埋める
   - 予約アシスタント（`/assistant`、`lib/ai/booking/`）：AI は候補の ID と時刻だけを構造化出力で返し、`check.ts` が API の値で確かめてから画面に出す。確定は人が既存の `createReservation` で行う
