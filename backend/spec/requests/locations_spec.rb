@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "拠点", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let!(:kawanishi) { create(:location, name: "川西駅前", prefecture: "兵庫県", address: "川西市栄町1-1") }
   let!(:umeda) { create(:location, name: "梅田", prefecture: "大阪府", address: "大阪市北区梅田2-2") }
   let!(:closed) { create(:location, name: "閉鎖店", prefecture: "兵庫県", active: false) }
@@ -19,6 +21,8 @@ RSpec.describe "拠点", type: :request do
   end
 
   it "利用中の人数を返す" do
+    # 営業時間中（12時）に固定する。21時の閉店後に流すと、10時のチェックインが閉店時刻で締められて0人になる
+    travel_to Time.current.change(hour: 12)
     create(:visit, location: umeda)
     create(:visit, location: umeda, checked_out_at: Time.current.change(hour: 11), amount: 300)
     get "/api/locations"

@@ -1,6 +1,8 @@
 require "swagger_helper"
 
 RSpec.describe "拠点・スペース", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create(:user) }
   let(:Authorization) { auth_headers(user)["Authorization"] }
   let(:location) { create(:location, description: "駅から徒歩3分") }
@@ -18,7 +20,11 @@ RSpec.describe "拠点・スペース", type: :request do
       response "200", "公開中の拠点（利用中の人数つき）" do
         schema type: :array, items: { "$ref" => "#/components/schemas/Location" }
         let(:prefecture) { "東京都" }
-        before { create(:visit, location:) }
+        # 営業時間中（12時）に固定する。21時の閉店後に流すと、10時のチェックインが閉店時刻で締められて0人になる
+        before do
+          travel_to Time.current.change(hour: 12)
+          create(:visit, location:)
+        end
         run_test! do
           expect(JSON.parse(response.body).first["current_visitors"]).to eq 1
         end
