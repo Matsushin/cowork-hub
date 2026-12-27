@@ -1,6 +1,6 @@
 # 0003. ブラウザから Rails の API を直接呼ばない
 
-- 状態：下書き
+- 状態：採用
 - 決めた日：2026-11-15（PR #8）。外からの API の呼び出しを止めたのは PR #47
 - 関係するもの：`frontend/src/lib/server/api.ts`、`frontend/src/lib/server/session.ts`、`infra/alb.tf`
 
